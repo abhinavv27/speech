@@ -24,6 +24,7 @@ type SpeechWindow = Window & {
   SpeechRecognition?: new () => Recognition;
   webkitSpeechRecognition?: new () => Recognition;
 };
+type AudioDevice = { id: string; name: string; is_default: boolean };
 
 const phrases: Phrase[] = [
   { text: "Hello, how are you?", gloss: ["HELLO", "YOU", "HOW"], keywords: ["hello", "how are you"] },
@@ -48,6 +49,9 @@ function matchPhrase(text: string) {
 function App() {
   const [page, setPage] = useState<Page>("interpreter");
   const [language, setLanguage] = useState("en-IN");
+  const [audioSource, setAudioSource] = useState<"browser" | "system">("browser");
+  const [audioDevices, setAudioDevices] = useState<AudioDevice[]>([]);
+  const [deviceId, setDeviceId] = useState("");
   const [transcript, setTranscript] = useState("");
   const [finalTranscript, setFinalTranscript] = useState("");
   const [listening, setListening] = useState(false);
@@ -62,8 +66,10 @@ function App() {
   const [isReading, setIsReading] = useState(false);
   const [dictation, setDictation] = useState("");
   const recognitionRef = useRef<Recognition | null>(null);
+  const socketRef = useRef<WebSocket | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const fileInput = useRef<HTMLInputElement>(null);
+  const activeCaptureRef = useRef<"browser" | "dictation" | "system" | null>(null);
 
   const notify = (message: string) => {
     setToast(message);
@@ -112,16 +118,19 @@ function App() {
     };
     recognition.onerror = (event) => {
       setListening(false);
+      activeCaptureRef.current = null;
       if (event.error === "not-allowed") notify("Allow microphone access in your browser to transcribe speech.");
       else if (event.error !== "no-speech" && event.error !== "aborted") notify(`Speech recognition paused: ${event.error}`);
     };
     recognition.onend = () => {
       setListening(false);
+      activeCaptureRef.current = null;
       recognitionRef.current = null;
     };
     try {
       recognition.start();
       recognitionRef.current = recognition;
+      activeCaptureRef.current = target === "dictation" ? "dictation" : "browser";
       setListening(true);
       setStatus("Listening for speech");
     } catch {
@@ -129,18 +138,102 @@ function App() {
     }
   };
 
+  const startSystemAudio = async () => {
+    try {
+      const health = await fetch("http://127.0.0.1:8765/api/health", { signal: AbortSignal.timeout(2500) });
+      if (!health.ok) throw new Error("Local speech service is not ready.");
+      const socket = new WebSocket("ws://127.0.0.1:8765/ws/session");
+      socketRef.current = socket;
+      await new Promise<void>((resolve, reject) => {
+        const timeout = window.setTimeout(() => reject(new Error("Local speech service did not respond.")), 3500);
+        socket.onopen = () => { window.clearTimeout(timeout); resolve(); };
+        socket.onerror = () => { window.clearTimeout(timeout); reject(new Error("Could not connect to the local speech service.")); };
+      });
+      socket.onmessage = (event) => {
+        const message = JSON.parse(String(event.data)) as { type: string; status?: string; message?: string; text?: string; hint?: string };
+        if (message.type === "status") {
+          setStatus(message.message ?? message.status ?? "System audio active");
+          if (message.status === "stopped") {
+            setListening(false);
+            activeCaptureRef.current = null;
+          }
+        } else if (message.type === "transcript" && message.text) {
+          setTranscript(message.text);
+          setFinalTranscript(message.text);
+          const found = matchPhrase(message.text);
+          setPhrase(found ?? null);
+          setStatus(found ? "Reviewed phrase matched" : "Local transcript updated · no phrase match");
+        } else if (message.type === "error") {
+          setListening(false);
+          activeCaptureRef.current = null;
+          setStatus("System audio stopped");
+          notify(`${message.message ?? "Local transcription failed."}${message.hint ? ` ${message.hint}` : ""}`);
+          socket.close();
+        }
+      };
+      const response = await fetch("http://127.0.0.1:8765/api/session/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: language.startsWith("hi") ? "hi" : language.startsWith("en") ? "en" : "auto",
+          device_id: deviceId || null,
+        }),
+      });
+      const result = await response.json() as { detail?: string };
+      if (!response.ok) throw new Error(result.detail ?? "Could not start local system-audio capture.");
+      setTranscript("");
+      setFinalTranscript("");
+      setPhrase(null);
+      activeCaptureRef.current = "system";
+      setListening(true);
+      setStatus("Starting local system-audio capture");
+    } catch (error) {
+      socketRef.current?.close();
+      socketRef.current = null;
+      activeCaptureRef.current = null;
+      const message = error instanceof Error ? error.message : "Local speech service is unavailable.";
+      notify(`${message} Start the local service with run-backend.ps1.`);
+      setListening(false);
+    }
+  };
+
   const stopListening = () => {
+    if (activeCaptureRef.current === "system") {
+      void fetch("http://127.0.0.1:8765/api/session/stop", { method: "POST" }).catch(() => undefined);
+      socketRef.current?.close();
+      socketRef.current = null;
+      activeCaptureRef.current = null;
+      setListening(false);
+      setStatus("Ready when you are");
+      return;
+    }
     recognitionRef.current?.stop();
     recognitionRef.current = null;
+    activeCaptureRef.current = null;
     setListening(false);
     setStatus("Ready when you are");
   };
 
   useEffect(() => () => {
     recognitionRef.current?.abort();
+    socketRef.current?.close();
+    if (activeCaptureRef.current === "system") void fetch("http://127.0.0.1:8765/api/session/stop", { method: "POST" }).catch(() => undefined);
     window.speechSynthesis?.cancel();
     window.clearTimeout(toastTimer.current);
   }, []);
+
+  useEffect(() => {
+    if (audioSource !== "system") return;
+    const controller = new AbortController();
+    void fetch("http://127.0.0.1:8765/api/audio/devices", { signal: controller.signal })
+      .then((response) => response.ok ? response.json() as Promise<{ default_device_id: string; devices: AudioDevice[] }> : Promise.reject(new Error("Local audio service unavailable")))
+      .then((result) => {
+        setAudioDevices(result.devices);
+        setDeviceId((current) => current || result.default_device_id);
+      })
+      .catch(() => setAudioDevices([]));
+    return () => controller.abort();
+  }, [audioSource]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -213,14 +306,14 @@ function App() {
       <section className="surface translation-card" aria-labelledby="translation-title">
         <div className="card-top"><div><p className="eyebrow"><span className="live-dot" /> LIVE SESSION</p><h2 id="translation-title">Speech to signs</h2></div><button className="icon-button" aria-label="Session settings"><Settings2 size={17} /></button></div>
         <div className="session-tools">
-          <label className="select-control"><span className="sr-only">Spoken language</span><Languages size={15} /><select value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option><option value="en-US">English (US)</option></select><ChevronDown size={13} /></label>
-          <button className={`primary-button ${listening ? "recording" : ""}`} onClick={() => listening ? stopListening() : startListening()} aria-pressed={listening}>{listening ? <MicOff size={15} /> : <Mic size={15} />}{listening ? "Stop listening" : "Start listening"}<kbd>Space</kbd></button>
+          <div className="session-selectors"><label className="select-control"><span className="sr-only">Audio source</span><select value={audioSource} onChange={(event) => setAudioSource(event.target.value as "browser" | "system")}><option value="browser">Browser microphone</option><option value="system">System audio · local</option></select><ChevronDown size={13} /></label>{audioSource === "system" && audioDevices.length > 0 && <label className="select-control device-picker"><span className="sr-only">Playback device</span><select value={deviceId} onChange={(event) => setDeviceId(event.target.value)}>{audioDevices.map((device) => <option key={device.id} value={device.id}>{device.name}{device.is_default ? " · default" : ""}</option>)}</select><ChevronDown size={13} /></label>}<label className="select-control language-picker"><span className="sr-only">Spoken language</span><Languages size={14} /><select value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option><option value="en-US">English (US)</option></select><ChevronDown size={13} /></label></div>
+          <button className={`primary-button ${listening ? "recording" : ""}`} onClick={() => listening ? stopListening() : audioSource === "system" ? void startSystemAudio() : startListening()} aria-pressed={listening}>{listening ? <MicOff size={15} /> : <Mic size={15} />}{listening ? "Stop listening" : "Start listening"}<kbd>Space</kbd></button>
         </div>
         <div className="transcript-box"><div className="box-heading"><span>TRANSCRIPT</span><button className="text-button" onClick={clearTranscript}>Clear</button></div><p className={`transcript-content ${!transcript ? "muted-copy" : ""}`} aria-live="polite">{transcript || "Your words will appear here as you speak."}</p><p className="helper-copy">{listening ? "Speak a short phrase, then pause." : "Microphone speech recognition runs in your browser."}</p></div>
         <div className="hairline" />
         <div className="box-heading"><span>ISL GLOSS PREVIEW</span><span className="demo-tag">REVIEWED PHRASE SET</span></div>
         <div className="gloss-list" aria-live="polite">{phrase ? phrase.gloss.map((word) => <span className="gloss-chip" key={word}>{word}</span>) : <span className="muted-copy small-copy">A supported phrase will appear here.</span>}</div>
-        <div className="disclosure"><span className="info-symbol">i</span><p>Aster currently matches four demo phrases. It does not translate open-ended speech into fluent ISL. Sign video and avatar animation are in a later phase.</p></div>
+        <div className="disclosure"><span className="info-symbol">i</span><p>{audioSource === "system" ? "System audio is processed by the local Windows service and is not uploaded by Aster. Four reviewed phrases are matched; this is not fluent ISL translation." : "Aster currently matches four demo phrases. It does not translate open-ended speech into fluent ISL. Sign video and avatar animation are in a later phase."}</p></div>
         <div className="quick-phrases"><div className="box-heading"><span>TRY A REVIEWED PHRASE</span><span>4 EXAMPLES</span></div><div className="phrase-buttons">{phrases.map((item) => <button key={item.text} className={phrase?.text === item.text ? "chosen" : ""} onClick={() => choosePhrase(item)}>{item.text}<span>→</span></button>)}</div></div>
         <div className="card-footer"><span className="status-line"><i />{status}</span><button className="text-button" onClick={() => { const edited = window.prompt("Edit the transcript", transcript); if (edited !== null) { setTranscript(edited); setFinalTranscript(edited); const found = matchPhrase(edited); setPhrase(found ?? null); } }}>Edit transcript <span>↗</span></button></div>
       </section>

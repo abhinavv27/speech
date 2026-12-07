@@ -13,9 +13,18 @@ The product is being built in phases. Aster is a working product name.
 - Voice dictation workspace with text export.
 - Keyboard shortcuts, focus indicators, reduced-motion support, and honest prototype disclosures.
 
+## Phase 2 — Local system-audio transcription (complete)
+
+- Local FastAPI service bound to `127.0.0.1` with a loopback-only WebSocket feed.
+- Windows playback-device discovery and WASAPI loopback capture.
+- Faster-Whisper transcription on the local machine using the `base` multilingual model with CPU `int8` inference.
+- The interpreter can select browser microphone or local system audio. Transcript text remains in the app session and is not uploaded by this service.
+
+Start the service in a separate PowerShell window with `.\run-backend.ps1`. The first run creates `.venv`, installs the local requirements, and Faster-Whisper downloads its model when the first capture starts.
+
 ## Current limits
 
-The phrase matcher covers four demo phrases. Browser speech recognition availability depends on browser support and may use a browser-managed speech service. The illustrated figure is not a signing avatar. Dost is not yet connected to an AI provider. PDF/PPTX parsing, system audio capture, and sign-to-speech are future phases. Aster is not an interpreter and is not a substitute for one.
+The phrase matcher covers four demo phrases. Browser speech recognition availability depends on browser support and may use a browser-managed speech service; choose local system audio for local Faster-Whisper transcription. The illustrated figure is not a signing avatar. Dost is not yet connected to an AI provider. PDF/PPTX parsing and sign-to-speech are future phases. Aster is not an interpreter and is not a substitute for one.
 
 ## Run locally
 
@@ -31,7 +40,7 @@ Open the local URL printed by Vite. Browser microphone access works on `localhos
 ## Roadmap
 
 1. **Workspace foundation:** accessible Vite/React app and local browser capabilities. Complete.
-2. **Desktop speech pipeline:** Windows system-audio capture, local FastAPI service, live transcription, clear capture state, and session controls.
+2. **Desktop speech pipeline:** Windows system-audio capture, local FastAPI service, live transcription, clear capture state, and session controls. Complete.
 3. **ISL content and avatar:** versioned, provenance-tracked signs reviewed with Deaf ISL contributors; real avatar playback only for reviewed content.
 4. **Dost and accessible documents:** secured AI service integration, structured PDF/PPTX extraction, and age/language-aware tutor behavior.
 5. **Sign-to-speech:** webcam capture, consented ISL dataset process, recognition with signer-independent evaluation, editable text, local speech, and virtual microphone integration.

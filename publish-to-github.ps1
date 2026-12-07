@@ -59,7 +59,7 @@ if ($remotes -contains 'origin') {
     Invoke-Git remote add origin $repoUrl
 }
 
-Invoke-Git add README.md LICENSE CONTRIBUTING.md CODE_OF_CONDUCT.md .gitignore .gitattributes index.html package.json package-lock.json tsconfig*.json vite.config.ts src .github publish-to-github.ps1
+Invoke-Git add README.md LICENSE CONTRIBUTING.md CODE_OF_CONDUCT.md .gitignore .gitattributes index.html package.json package-lock.json tsconfig*.json vite.config.ts src backend run-backend.ps1 .github publish-to-github.ps1
 $pendingChanges = @(git status --porcelain)
 if ($LASTEXITCODE -ne 0) { throw 'Could not inspect staged changes.' }
 if ($pendingChanges.Count -gt 0) {

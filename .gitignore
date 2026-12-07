@@ -19,6 +19,7 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+work/
 *.log
 
 # User recordings and uploads
