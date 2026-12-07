@@ -1,11 +1,20 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import threading
 from concurrent.futures import Future
+from functools import lru_cache
 from typing import Any
 
 from fastapi import WebSocket
+
+
+@lru_cache(maxsize=3)
+def _load_whisper_model(model_name: str):
+    from faster_whisper import WhisperModel
+
+    return WhisperModel(model_name, device="cpu", compute_type="int8")
 
 
 class AudioSessionManager:
@@ -75,10 +84,8 @@ class AudioSessionManager:
             self.emit({"type": "status", "status": "loading_model", "message": "Loading local speech model…"})
             import numpy as np
             import soundcard as sc
-            from faster_whisper import WhisperModel
-
             model_name = self._model_name
-            model = WhisperModel(model_name, device="cpu", compute_type="int8")
+            model = _load_whisper_model(model_name)
             if self._stop.is_set():
                 return
             if self._device_id:
@@ -100,6 +107,7 @@ class AudioSessionManager:
             language = None if self._language == "auto" else self._language
             with loopback.recorder(samplerate=16_000, channels=1) as recorder:
                 while not self._stop.is_set():
+                    chunk_started = time.perf_counter()
                     audio = recorder.record(numframes=32_000)
                     if audio is None:
                         continue
@@ -123,7 +131,8 @@ class AudioSessionManager:
                     avg_logprob = sum(segment.avg_logprob for segment in segment_list) / len(segment_list)
                     token_probability_estimate = max(0.0, min(1.0, float(__import__("math").exp(avg_logprob))))
                     self._transcript = f"{self._transcript} {chunk}".strip()
-                    self.emit({"type": "transcript", "text": self._transcript, "delta": chunk, "language": self._language, "detected_language": _info.language, "token_probability_estimate": token_probability_estimate, "review_recommended": token_probability_estimate < 0.55})
+                    latency_ms = round((time.perf_counter() - chunk_started) * 1000)
+                    self.emit({"type": "transcript", "text": self._transcript, "delta": chunk, "language": self._language, "detected_language": _info.language, "latency_ms": latency_ms, "token_probability_estimate": token_probability_estimate, "review_recommended": token_probability_estimate < 0.55})
         except Exception as error:
             self.emit({
                 "type": "error",

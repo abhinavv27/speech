@@ -54,6 +54,7 @@ function App() {
   const [language, setLanguage] = useState("en-IN");
   const [whisperModel, setWhisperModel] = useState<"base" | "small" | "medium">("small");
   const [transcriptConfidence, setTranscriptConfidence] = useState<number | null>(null);
+  const [transcriptLatencyMs, setTranscriptLatencyMs] = useState<number | null>(null);
   const [audioSource, setAudioSource] = useState<"browser" | "system">("browser");
   const [audioDevices, setAudioDevices] = useState<AudioDevice[]>([]);
   const [deviceId, setDeviceId] = useState("");
@@ -86,6 +87,7 @@ function App() {
   const [dictation, setDictation] = useState("");
   const recognitionRef = useRef<Recognition | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  const reconnectAttemptsRef = useRef(0);
   const toastTimer = useRef<number | undefined>(undefined);
   const fileInput = useRef<HTMLInputElement>(null);
   const signVideo = useRef<HTMLVideoElement>(null);
@@ -178,7 +180,7 @@ function App() {
         socket.onerror = () => { window.clearTimeout(timeout); reject(new Error("Could not connect to the local speech service.")); };
       });
       socket.onmessage = (event) => {
-        const message = JSON.parse(String(event.data)) as { type: string; active?: boolean; transcript?: string; status?: string; message?: string; text?: string; hint?: string; token_probability_estimate?: number; detected_language?: string; review_recommended?: boolean };
+        const message = JSON.parse(String(event.data)) as { type: string; active?: boolean; transcript?: string; status?: string; message?: string; text?: string; hint?: string; token_probability_estimate?: number; detected_language?: string; review_recommended?: boolean; latency_ms?: number };
         if (message.type === "session" && message.transcript) { setTranscript(message.transcript); setFinalTranscript(message.transcript); return; }
         if (message.type === "status") {
           setStatus(message.message ?? message.status ?? "System audio active");
@@ -188,6 +190,7 @@ function App() {
           }
         } else if (message.type === "transcript" && message.text) {
           setTranscriptConfidence(message.token_probability_estimate ?? null);
+          setTranscriptLatencyMs(message.latency_ms ?? null);
           setTranscript(message.text);
           setFinalTranscript(message.text);
           const found = matchPhrase(message.text);
@@ -203,7 +206,12 @@ function App() {
       };
       socket.onclose = () => {
         if (activeCaptureRef.current !== "system") return;
-        setStatus("Connection lost ? reconnecting to local transcription?");
+        reconnectAttemptsRef.current += 1;
+        if (reconnectAttemptsRef.current > 6) {
+          activeCaptureRef.current = null; setListening(false); setStatus("Reconnect limit reached ? restart the session"); notify("The local transcription connection could not be restored."); return;
+        }
+        setStatus(`Connection lost ? reconnecting (${reconnectAttemptsRef.current}/6)?`);
+        const delay = Math.min(10000, 500 * (2 ** (reconnectAttemptsRef.current - 1)));
         window.setTimeout(() => {
           if (activeCaptureRef.current !== "system") return;
           try {
@@ -211,9 +219,10 @@ function App() {
             socketRef.current = retry;
             retry.onmessage = socket.onmessage;
             retry.onclose = socket.onclose;
+            retry.onopen = () => { reconnectAttemptsRef.current = 0; setStatus("Reconnected to local transcription"); };
             retry.onerror = () => retry.close();
           } catch { setStatus("Reconnect failed ? stop and restart transcription"); }
-        }, 1200);
+        }, delay);
       };
       const response = await fetch("http://127.0.0.1:8765/api/session/start", {
         method: "POST",
@@ -230,6 +239,7 @@ function App() {
       setFinalTranscript("");
       setPhrase(null);
       activeCaptureRef.current = "system";
+      reconnectAttemptsRef.current = 0;
       setListening(true);
       setStatus("Starting local system-audio capture");
     } catch (error) {
@@ -433,7 +443,7 @@ function App() {
           <div className="session-selectors"><label className="select-control"><span className="sr-only">Audio source</span><select value={audioSource} onChange={(event) => setAudioSource(event.target.value as "browser" | "system")}><option value="browser">Browser microphone</option><option value="system">System audio Â· local</option></select><ChevronDown size={13} /></label>{audioSource === "system" && audioDevices.length > 0 && <label className="select-control device-picker"><span className="sr-only">Playback device</span><select value={deviceId} onChange={(event) => setDeviceId(event.target.value)}>{audioDevices.map((device) => <option key={device.id} value={device.id}>{device.name}{device.is_default ? " Â· default" : ""}</option>)}</select><ChevronDown size={13} /></label>}<label className="select-control language-picker"><span className="sr-only">Spoken language</span><Languages size={14} /><select value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en-IN">English (India)</option><option value="hi-IN">Hindi / Hinglish</option><option value="bn-IN">Bengali</option><option value="ta-IN">Tamil</option><option value="te-IN">Telugu</option><option value="mr-IN">Marathi</option><option value="en-US">English (US)</option></select><ChevronDown size={13} /></label>{audioSource === "system" && <label className="select-control"><span>Whisper quality</span><select value={whisperModel} onChange={(event) => setWhisperModel(event.target.value as typeof whisperModel)}><option value="base">Base ? faster</option><option value="small">Small ? balanced</option><option value="medium">Medium ? slower</option></select></label>}</div>
           <button className={`primary-button ${listening ? "recording" : ""}`} onClick={() => listening ? stopListening() : audioSource === "system" ? void startSystemAudio() : startListening()} aria-pressed={listening}>{listening ? <MicOff size={15} /> : <Mic size={15} />}{listening ? "Stop listening" : "Start listening"}<kbd>Space</kbd></button>
         </div>
-        <div className="transcript-box"><div className="box-heading"><span>TRANSCRIPT</span><button className="text-button" onClick={clearTranscript}>Clear</button></div><p className={`transcript-content ${!transcript ? "muted-copy" : ""}`} aria-live="polite">{transcript || "Your words will appear here as you speak."}</p><p className="helper-copy">{listening ? "Speak a short phrase, then pause." : audioSource === "system" ? `Whisper token-score estimate ${transcriptConfidence === null ? "pending" : `${Math.round(transcriptConfidence * 100)}%`}; this is not verified accuracy, so review uncertain wording.` : "Browser speech recognition may use a browser-managed service."}</p></div>
+        <div className="transcript-box"><div className="box-heading"><span>TRANSCRIPT</span><button className="text-button" onClick={clearTranscript}>Clear</button></div><p className={`transcript-content ${!transcript ? "muted-copy" : ""}`} aria-live="polite">{transcript || "Your words will appear here as you speak."}</p><p className="helper-copy">{listening ? "Speak a short phrase, then pause." : audioSource === "system" ? `Whisper token-score estimate ${transcriptConfidence === null ? "pending" : `${Math.round(transcriptConfidence * 100)}%`} (not accuracy); chunk latency ${transcriptLatencyMs === null ? "pending" : `${transcriptLatencyMs} ms`}. Review uncertain wording.` : "Browser speech recognition may use a browser-managed service."}</p></div>
         <div className="hairline" />
         <div className="box-heading"><span>ILLUSTRATIVE TEXT TOKENS</span><span className="demo-tag">NOT ISL TRANSLATION</span></div>
         <div className="gloss-list" aria-live="polite">{phrase ? phrase.gloss.map((word) => <span className="gloss-chip" key={word}>{word}</span>) : <span className="muted-copy small-copy">A supported phrase will appear here.</span>}</div>
