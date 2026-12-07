@@ -27,3 +27,8 @@ recordings/
 uploads/
 *.wav
 *.mp3
+
+# Private speech evaluation artifacts
+private-eval/
+speech-eval-report.json
+*.eval-report.json
