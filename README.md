@@ -16,11 +16,11 @@ The product is being built in phases. Aster is a working product name.
 ## Phase 2 — Local system-audio transcription (complete)
 
 - Local FastAPI service bound to `127.0.0.1` with a loopback-only WebSocket feed.
-- Windows playback-device discovery and WASAPI loopback capture.
-- Faster-Whisper transcription on the local machine using the `base` multilingual model with CPU `int8` inference.
+- Playback-loopback capture through SoundCard on Windows/WASAPI, macOS/CoreAudio, and Linux/PulseAudio where OS/device permissions permit.
+- Faster-Whisper transcription on the local machine with selectable `base`, `small`, or `medium` model and CPU `int8` inference; stereo loopback is downmixed to mono for inference.
 - The interpreter can select browser microphone or local system audio. Transcript text remains in the app session and is not uploaded by this service.
 
-Start the service in a separate PowerShell window with `.\run-backend.ps1`. The first run creates `.venv`, installs the local requirements, and Faster-Whisper downloads its model when the first capture starts.
+Start the full stack with `run-aster.ps1` on Windows or `./run-aster.sh` on macOS/Linux. Backend-only launch scripts are also available. The first capture downloads the selected Faster-Whisper model.
 
 ## Phase 3 — 3D avatar and sign-content review gate (complete)
 
@@ -58,7 +58,7 @@ The interpreter currently recognizes four demo phrases and displays illustrative
 
 ## Run locally
 
-Requirements: Node.js 22.12 or newer. Python 3.11+ is needed for the local service and PDF/PPTX extraction.
+Requirements: Node.js 22.12 or newer. Python 3.11+ is needed for the local service and PDF/PPTX extraction. Cross-platform audio capture is best-effort and depends on OS permissions and loopback devices.
 
 ```powershell
 npm install
@@ -89,3 +89,10 @@ This project is offered under the MIT License. See [LICENSE](LICENSE).
 See [the speech evaluation guide](tools/speech_eval/README.md) for the consent-gated per-language WER and latency benchmark. Its empty manifest template is not a dataset; do not claim performance until representative recordings have been evaluated.
 
 Speech evaluation artifacts are ignored by Git by default. Reports include per-cohort recognition results and environment metadata; protect them because sample hypotheses can contain personal data.
+
+## Platform support
+
+The browser UI runs on modern browsers across Windows, macOS, and Linux. The optional local FastAPI/Faster-Whisper service uses SoundCard's WASAPI, CoreAudio, or PulseAudio backends. Windows loopback is supported; macOS/Linux require OS audio permissions and an available loopback/monitor source. Support is best-effort until validated on target devices. See [cross-platform setup](docs/desktop/cross-platform.md). Windows uses `run-aster.ps1`; macOS/Linux use `./run-aster.sh`.
+
+
+Read the [user guide](docs/user-guide.md), [developer guide](docs/developer-guide.md), and [cross-platform setup guide](docs/desktop/cross-platform.md). Sign-to-speech evaluation reports top-k accuracy, per-class precision/recall/F1, abstention coverage, and CPU inference timing when supplied sufficient consented signer data; no sign accuracy is currently available.

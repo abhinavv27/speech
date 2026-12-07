@@ -3,6 +3,7 @@
 import argparse
 import json
 import random
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -80,15 +81,32 @@ def main() -> None:
         for features, target in loader:
             optimizer.zero_grad(); loss = loss_fn(model(features), target); loss.backward(); optimizer.step()
     model.eval()
+    prediction_rows = []
     with torch.no_grad():
-        probabilities = torch.softmax(model(x_test), dim=1).numpy()
+        for sample in x_test:
+            started = time.perf_counter()
+            logits = model(sample.unsqueeze(0))
+            prediction_rows.append((torch.softmax(logits, dim=1)[0].numpy(), (time.perf_counter() - started) * 1000))
+    probabilities = np.stack([row[0] for row in prediction_rows])
+    inference_latency_ms = [row[1] for row in prediction_rows]
     predictions = probabilities.argmax(axis=1); confidence = probabilities.max(axis=1)
+    top_k = min(5, len(labels))
+    top_k_predictions = np.argsort(probabilities, axis=1)[:, -top_k:]
     accepted = confidence >= args.abstain_threshold
     confusion = {label: {predicted: 0 for predicted in labels} for label in labels}
     for truth, pred in zip(y_test.numpy(), predictions): confusion[labels[int(truth)]][labels[int(pred)]] += 1
     accuracy = float((predictions == y_test.numpy()).mean())
+    top_k_accuracy = float(np.asarray([truth in guesses for truth, guesses in zip(y_test.numpy(), top_k_predictions)]).mean())
+    class_metrics = {}
+    for class_index, label in enumerate(labels):
+        true_positive = int(((y_test.numpy() == class_index) & (predictions == class_index)).sum())
+        false_positive = int(((y_test.numpy() != class_index) & (predictions == class_index)).sum())
+        false_negative = int(((y_test.numpy() == class_index) & (predictions != class_index)).sum())
+        precision = true_positive / max(1, true_positive + false_positive)
+        recall = true_positive / max(1, true_positive + false_negative)
+        class_metrics[label] = {"precision": precision, "recall": recall, "f1": 2 * precision * recall / max(1e-12, precision + recall), "support": int((y_test.numpy() == class_index).sum())}
     accepted_accuracy = float((predictions[accepted] == y_test.numpy()[accepted]).mean()) if accepted.any() else None
-    report = {"experiment_only": True, "seed": args.seed, "held_out_signers": sorted(test_signers), "signer_count": len(signers), "train_samples": len(train), "test_samples": len(test), "labels": labels, "top1_accuracy_on_held_out_signers": accuracy, "abstain_threshold": args.abstain_threshold, "coverage": float(accepted.mean()), "accuracy_when_not_abstaining": accepted_accuracy, "confusion_matrix": confusion, "warning": "Small convenience datasets do not support product accuracy claims; obtain Deaf ISL signer review and a larger untouched test set."}
+    report = {"experiment_only": True, "seed": args.seed, "held_out_signers": sorted(test_signers), "signer_count": len(signers), "train_samples": len(train), "test_samples": len(test), "labels": labels, "top1_accuracy_on_held_out_signers": accuracy, f"top{top_k}_accuracy_on_held_out_signers": top_k_accuracy, "per_class_metrics": class_metrics, "inference_latency_mean_ms_cpu": float(np.mean(inference_latency_ms)), "inference_latency_p95_ms_cpu": float(np.percentile(inference_latency_ms, 95)), "abstain_threshold": args.abstain_threshold, "coverage": float(accepted.mean()), "accuracy_when_not_abstaining": accepted_accuracy, "confusion_matrix": confusion, "warning": "Small convenience datasets do not support product accuracy claims; obtain Deaf ISL signer review and a larger untouched test set."}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"state_dict": model.state_dict(), "labels": labels, "sequence_length": 32, "feature_schema": "wrist-relative-21x3x2"}, args.output)
     args.output.with_suffix(".report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")

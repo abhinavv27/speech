@@ -105,7 +105,9 @@ class AudioSessionManager:
                 "model": model_name,
             })
             language = None if self._language == "auto" else self._language
-            with loopback.recorder(samplerate=16_000, channels=1) as recorder:
+            # SoundCard warns that single-channel WASAPI capture can be unreliable.
+            # Stereo capture is then downmixed for the speech model.
+            with loopback.recorder(samplerate=16_000, channels=2) as recorder:
                 while not self._stop.is_set():
                     chunk_started = time.perf_counter()
                     audio = recorder.record(numframes=32_000)
@@ -137,7 +139,7 @@ class AudioSessionManager:
             self.emit({
                 "type": "error",
                 "message": str(error),
-                "hint": "Check that the local model dependencies are installed and Windows audio playback is active.",
+                "hint": "Check platform audio permissions, playback activity, selected loopback device, and local model dependencies.",
             })
         finally:
             with self._lock:

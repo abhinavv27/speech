@@ -23,7 +23,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="Aster Local Speech Service",
     version="0.2.0",
-    description="Loopback capture and local speech recognition for the Aster desktop prototype.",
+    description="Cross-platform loopback capture and local speech recognition where supported by the host audio backend.",
     lifespan=lifespan,
 )
 app.add_middleware(
@@ -130,7 +130,7 @@ def audio_devices() -> dict[str, object]:
         ]
         return {"default_device_id": str(default.id), "devices": speakers}
     except Exception as error:
-        raise HTTPException(status_code=503, detail=f"Could not enumerate Windows playback devices: {error}") from error
+        raise HTTPException(status_code=503, detail=f"Could not enumerate loopback audio devices on this system: {error}") from error
 
 
 @app.post("/api/session/start", status_code=202)

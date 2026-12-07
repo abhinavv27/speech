@@ -1,16 +1,16 @@
 # Local speech service
 
-The service is an optional Windows companion for local playback loopback capture and Faster-Whisper transcription.
+The service is a cross-platform companion for local playback loopback capture and Faster-Whisper transcription.
 
 ## Start
 
-From the repository root in PowerShell:
+From the repository root, run `./run-backend.ps1` on Windows or `./run-backend.sh` on macOS/Linux:
 
 ```powershell
 .\run-backend.ps1
 ```
 
-On first launch, the script creates `.venv` and installs `backend/requirements.txt`. The first system-audio session downloads the Faster-Whisper `base` model into the standard local model cache. The model runs on CPU with `int8` compute by default.
+On first launch, the script creates `.venv` and installs `backend/requirements.txt`. The first system-audio session downloads the selected Faster-Whisper model into the standard local model cache. It runs on CPU with `int8` compute. SoundCard uses WASAPI on Windows, CoreAudio on macOS, or PulseAudio on Linux; permissions and loopback device availability vary.
 
 Run the frontend separately using `npm run dev`. It talks only to `127.0.0.1:8765`.
 
@@ -18,7 +18,7 @@ Run the frontend separately using `npm run dev`. It talks only to `127.0.0.1:876
 
 - `GET /api/health`: local service status.
 - `GET /api/audio/devices`: available playback devices.
-- `POST /api/session/start`: start loopback capture (`language`: `auto`, `en`, or `hi`; optional `device_id`).
+- `POST /api/session/start`: start loopback capture (`language`: `auto`, `en`, `hi`, `bn`, `ta`, `te`, or `mr`; model: `base`, `small`, or `medium`; optional `device_id`).
 - `POST /api/session/stop`: stop the current capture.
 - `WS /ws/session`: status, errors, and cumulative transcript events.
 
