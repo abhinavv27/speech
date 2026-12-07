@@ -25,6 +25,11 @@ function Invoke-Git {
     }
 }
 
+$windowsSsh = "$env:WINDIR\System32\OpenSSH\ssh.exe"
+if (Test-Path $windowsSsh) {
+    Invoke-Git config core.sshCommand $windowsSsh
+}
+
 if (-not (Test-Path '.git')) {
     Invoke-Git init -b main
 }
@@ -55,7 +60,11 @@ if ($remotes -contains 'origin') {
 }
 
 Invoke-Git add README.md LICENSE CONTRIBUTING.md CODE_OF_CONDUCT.md .gitignore .gitattributes index.html styles.css app.js .github publish-to-github.ps1
-Invoke-Git commit -m 'Build Aster speech-to-sign prototype'
+$pendingChanges = @(git status --porcelain)
+if ($LASTEXITCODE -ne 0) { throw 'Could not inspect staged changes.' }
+if ($pendingChanges.Count -gt 0) {
+    Invoke-Git commit -m 'Build Aster speech-to-sign prototype'
+}
 Invoke-Git push -u origin main
 
 Write-Host "Published to https://github.com/abhinavv27/speech"
