@@ -46,6 +46,12 @@ Start with `Copy-Item .env.example .env`, then edit `.env` locally. The backend 
 - No ISL gesture classifier, alphabet model, prediction stabilizer, or virtual microphone routing is included. Those require consented signer data, Deaf-led evaluation, and a supported audio-device integration. The camera page states these limits before capture.
 - The MediaPipe WASM runtime and hand landmark model load from public CDNs; internet access is needed. MediaPipe processes camera frames locally, while its SDK may send usage metrics.
 
+## Accessibility and ISL evaluation
+
+- The sidebar includes persistent high-contrast and larger-text preferences.
+- `data/isl/` contains a consent-first metadata template and a signer-separated evaluation plan. It contains no recordings or trained classifier. Keep identity data out of this repository.
+- Local Faster-Whisper uses beam search; larger model choices trade speed and memory for possible transcription quality improvements. No accuracy metric is claimed until evaluated against representative audio.
+
 ## Current limits
 
 The interpreter currently recognizes four demo phrases and displays illustrative tokens; this is not ISL translation. Browser speech recognition availability depends on browser support and may use a browser-managed speech service; choose local system audio for local Faster-Whisper transcription. The 3D figure is a neutral pose, not a signing avatar. No ISL sign clips are shipped until review and licensing are in place. Local scanned-PDF OCR requires a separate Tesseract installation with English and Hindi language data. Dost uses a user-provided Gemini API key and may produce incorrect answers. Aster is an early accessibility prototype, not a qualified interpreter service.

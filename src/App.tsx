@@ -49,6 +49,8 @@ function matchPhrase(text: string) {
 
 function App() {
   const [page, setPage] = useState<Page>("interpreter");
+  const [highContrast, setHighContrast] = useState(() => localStorage.getItem("aster-high-contrast") === "true");
+  const [largeText, setLargeText] = useState(() => localStorage.getItem("aster-large-text") === "true");
   const [language, setLanguage] = useState("en-IN");
   const [whisperModel, setWhisperModel] = useState<"base" | "small" | "medium">("small");
   const [transcriptConfidence, setTranscriptConfidence] = useState<number | null>(null);
@@ -467,13 +469,13 @@ function App() {
 
   const title = navItems.find((item) => item.id === page)?.label ?? "Workspace";
   return (
-    <div className="app-layout">
+    <div className={`app-layout ${highContrast ? "high-contrast" : ""} ${largeText ? "large-text" : ""}`}>
       <aside className="sidebar">
         <button className="brand-lockup" onClick={() => setPage("overview")} aria-label="Aster overview"><span className="brand-mark">a</span><span>Aster<small>Learn Â· Grow Â· Belong</small></span></button>
         <p className="sidebar-label">WORKSPACE</p>
         <nav aria-label="Main navigation">{navItems.map(({ id, label, icon: Icon }) => <button key={id} className={`nav-item ${page === id ? "active" : ""}`} onClick={() => setPage(id)} aria-current={page === id ? "page" : undefined}><Icon size={17} strokeWidth={1.8}/><span>{label}</span>{id === "interpreter" && <span className="nav-dot"/>}</button>)}</nav>
         <div className="sidebar-spacer"/>
-        <div className="sidebar-note"><span className="note-mark">âœ³</span><strong>Designed for access</strong><p>Readable layouts, simple controls, and room to learn.</p><button onClick={() => notify("Accessibility settings will be expanded in Phase 5.")}>Accessibility settings <span>â†—</span></button></div>
+        <div className="sidebar-note"><span className="note-mark">âœ³</span><strong>Designed for access</strong><p>Readable layouts, simple controls, and room to learn.</p><div className="accessibility-toggles"><label><input type="checkbox" checked={highContrast} onChange={(event) => { setHighContrast(event.target.checked); localStorage.setItem("aster-high-contrast", String(event.target.checked)); }} /> High contrast</label><label><input type="checkbox" checked={largeText} onChange={(event) => { setLargeText(event.target.checked); localStorage.setItem("aster-large-text", String(event.target.checked)); }} /> Larger text</label></div></div>
         <button className="profile-row"><span className="profile-avatar">AS</span><span><strong>Abhinav</strong><small>Personal workspace</small></span><MoreHorizontal size={17}/></button>
       </aside>
       <main className="main-content">
