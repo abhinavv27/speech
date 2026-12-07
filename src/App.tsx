@@ -28,6 +28,8 @@ type SpeechWindow = Window & {
   webkitSpeechRecognition?: new () => Recognition;
 };
 type AudioDevice = { id: string; name: string; is_default: boolean };
+type ChatMessage = { role: "user" | "assistant"; content: string };
+type DocumentBlock = { type: "heading" | "paragraph" | "list_item" | "notice"; text: string; location?: string };
 
 const phrases = DEMO_PHRASES;
 
@@ -58,8 +60,15 @@ function App() {
   const [phrase, setPhrase] = useState<DemoPhrase | null>(null);
   const [dostMode, setDostMode] = useState<"teacher" | "friend">("teacher");
   const [dostQuestion, setDostQuestion] = useState("");
+  const [dostMessages, setDostMessages] = useState<ChatMessage[]>([]);
+  const [dostBusy, setDostBusy] = useState(false);
+  const [dostLanguage, setDostLanguage] = useState<"en" | "hi" | "hinglish">("en");
+  const [ageBand, setAgeBand] = useState<"child" | "teen" | "adult">("adult");
   const [documentName, setDocumentName] = useState("");
   const [documentText, setDocumentText] = useState("");
+  const [documentBlocks, setDocumentBlocks] = useState<DocumentBlock[]>([]);
+  const [documentWarnings, setDocumentWarnings] = useState<string[]>([]);
+  const [simplifying, setSimplifying] = useState(false);
   const [isReading, setIsReading] = useState(false);
   const [dictation, setDictation] = useState("");
   const recognitionRef = useRef<Recognition | null>(null);
@@ -263,13 +272,24 @@ function App() {
 
   const uploadDocument = async (file?: File) => {
     if (!file) return;
-    if (!/\.(txt|md)$/i.test(file.name)) {
-      notify("This phase reads .txt and .md files. PDF and PPTX parsing is planned for Phase 4.");
+    if (file.size > 25 * 1024 * 1024) {
+      notify("Choose a file that is 25 MB or smaller.");
       return;
     }
     setDocumentName(file.name);
-    setDocumentText(await file.text());
-    notify("Document opened in your browser.");
+    setDocumentWarnings([]);
+    try {
+      if (/\.(txt|md)$/i.test(file.name)) {
+        const text = await file.text(); setDocumentText(text); setDocumentBlocks([]);
+      } else if (/\.(pdf|pptx)$/i.test(file.name)) {
+        const body = new FormData(); body.append("file", file);
+        const response = await fetch("http://127.0.0.1:8765/api/documents/parse", { method: "POST", body });
+        const result = await response.json() as { blocks?: DocumentBlock[]; warnings?: string[]; detail?: string };
+        if (!response.ok) throw new Error(result.detail ?? "Could not parse this document.");
+        const blocks = result.blocks ?? []; setDocumentBlocks(blocks); setDocumentWarnings(result.warnings ?? []); setDocumentText(blocks.map((block) => block.text).join("\n\n"));
+      } else throw new Error("Choose a TXT, Markdown, PDF, or PPTX document.");
+      notify("Document opened. Source text stays on this device until you choose an AI action.");
+    } catch (error) { setDocumentText(""); setDocumentBlocks([]); notify(error instanceof Error ? error.message : "Could not open the document. Start the local service for PDF/PPTX."); }
   };
 
   const toggleRead = () => {
@@ -288,10 +308,31 @@ function App() {
     setIsReading(true);
   };
 
-  const sendDostMessage = () => {
+  const sendDostMessage = async () => {
     if (!dostQuestion.trim()) return;
-    notify("Dost’s Gemini connection is planned for Phase 4. This prototype does not send your text to an AI service.");
+    const message = dostQuestion.trim(); const history = dostMessages;
+    setDostMessages((current) => [...current, { role: "user", content: message }]);
     setDostQuestion("");
+    setDostBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/dost/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, history, mode: dostMode, age_band: ageBand, language: dostLanguage }) });
+      const result = await response.json() as { answer?: string; detail?: string };
+      if (!response.ok) throw new Error(result.detail ?? "Dost could not reply.");
+      setDostMessages((current) => [...current, { role: "assistant", content: result.answer ?? "" }]);
+    } catch (error) { notify(error instanceof Error ? error.message : "Dost is unavailable. Check its configuration."); }
+    finally { setDostBusy(false); }
+  };
+
+  const simplifyDocument = async () => {
+    if (!documentText.trim()) return;
+    setSimplifying(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/dost/simplify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: documentText.slice(0, 20000), age_band: ageBand, language: dostLanguage }) });
+      const result = await response.json() as { text?: string; detail?: string };
+      if (!response.ok) throw new Error(result.detail ?? "Could not simplify this document.");
+      setDocumentText(result.text ?? ""); setDocumentBlocks([]); notify("Simplified copy is ready. Your original file is unchanged.");
+    } catch (error) { notify(error instanceof Error ? error.message : "Could not simplify the document."); }
+    finally { setSimplifying(false); }
   };
 
   const handleKeyboard = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -335,16 +376,18 @@ function App() {
     <section className="surface feature-workspace">
       <div className="feature-heading"><div><p className="eyebrow">YOUR LEARNING COMPANION</p><h2>Meet Dost</h2><p>Choose how you want help today. Teacher mode offers structured explanations; Friend mode is casual and encouraging.</p></div><div className="dost-orb"><Sparkles size={25} /></div></div>
       <div className="mode-switch" role="group" aria-label="Dost conversation mode"><button className={dostMode === "teacher" ? "selected" : ""} onClick={() => setDostMode("teacher")}><BookOpen size={16} />Teacher</button><button className={dostMode === "friend" ? "selected" : ""} onClick={() => setDostMode("friend")}><Sparkles size={16} />Friend</button></div>
-      <div className="chat-empty"><div className="dost-avatar"><Sparkles size={19} /></div><h3>{dostMode === "teacher" ? "What would you like to learn?" : "What’s on your mind?"}</h3><p>{dostMode === "teacher" ? "Ask about a topic and Dost will explain it step by step." : "Start a conversation at your own pace."}</p><span className="phase-note"><Zap size={13} /> AI connection planned for Phase 4 · no message leaves this browser</span></div>
-      <div className="chat-compose"><input value={dostQuestion} onChange={(event) => setDostQuestion(event.target.value)} onKeyDown={handleKeyboard} placeholder="Ask Dost a question…" aria-label="Ask Dost a question" /><button className="primary-button" onClick={sendDostMessage}><Send size={14} />Send</button></div>
-      <p className="fine-print">Dost is an AI learning companion concept. Verify important information with trusted sources.</p>
+      <div className="session-selectors"><label className="select-control"><span>Language</span><select value={dostLanguage} onChange={(event) => setDostLanguage(event.target.value as typeof dostLanguage)}><option value="en">English</option><option value="hi">Hindi</option><option value="hinglish">Hinglish</option></select></label><label className="select-control"><span>Answer style</span><select value={ageBand} onChange={(event) => setAgeBand(event.target.value as typeof ageBand)}><option value="child">Child</option><option value="teen">Teen</option><option value="adult">Adult</option></select></label></div>
+      <div className="chat-empty" aria-live="polite">{dostMessages.length ? dostMessages.map((message, index) => <p key={index}><strong>{message.role === "user" ? "You" : "Dost"}:</strong> {message.content}</p>) : <><div className="dost-avatar"><Sparkles size={19} /></div><h3>{dostMode === "teacher" ? "What would you like to learn?" : "What’s on your mind?"}</h3><p>{dostMode === "teacher" ? "Ask about a topic and Dost will explain it step by step." : "Start a conversation at your own pace."}</p></>}{dostBusy && <p role="status">Dost is thinking…</p>}</div>
+      <div className="disclosure"><span className="info-symbol">i</span><p>When you select Send, your message and recent chat are sent to Google Gemini through your local service. Do not include sensitive personal information. Gemini is unavailable until you add your own API key.</p></div>
+      <div className="chat-compose"><input value={dostQuestion} onChange={(event) => setDostQuestion(event.target.value)} onKeyDown={handleKeyboard} placeholder="Ask Dost a question…" aria-label="Ask Dost a question" /><button className="primary-button" onClick={() => void sendDostMessage()} disabled={dostBusy || !dostQuestion.trim()}><Send size={14} />Send</button></div>
+      <p className="fine-print">Dost can make mistakes. Verify important information with trusted sources.</p>
     </section>
   );
 
   const renderLibrary = () => (
     <section className="library-layout">
-      <div className="surface library-intro"><p className="eyebrow">LEARNING MATERIALS</p><h2>Accessible library</h2><p>Open a text or Markdown file to read it with clear typography or listen with your browser’s text-to-speech voice.</p><input ref={fileInput} type="file" accept=".txt,.md,text/plain,text/markdown" hidden onChange={(event) => void uploadDocument(event.target.files?.[0])} /><button className="primary-button" onClick={() => fileInput.current?.click()}><FileText size={15} />Open a document</button><span className="phase-note"><CircleHelp size={13} />PDF and PPTX extraction with structure is planned for Phase 4.</span></div>
-      <div className="surface document-viewer"><div className="document-toolbar"><div><p className="eyebrow">CURRENT DOCUMENT</p><h3>{documentName || "No document selected"}</h3></div><div className="reader-controls"><button className="icon-button" aria-label={isReading ? "Pause reading" : "Read aloud"} onClick={toggleRead}>{isReading ? <Pause size={16} /> : <Volume2 size={16} />}</button><button className="icon-button" aria-label="Stop reading" onClick={() => { window.speechSynthesis.cancel(); setIsReading(false); }}><VolumeX size={16} /></button></div></div><div className="document-content">{documentText ? documentText.split(/\n\s*\n/).map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 12)}`}>{paragraph}</p>) : <div className="empty-document"><FileText size={25} /><p>Your document will appear here.</p><span>For now, supported formats are .txt and .md.</span></div>}</div></div>
+      <div className="surface library-intro"><p className="eyebrow">LEARNING MATERIALS</p><h2>Accessible library</h2><p>Open a text, Markdown, PDF, or PPTX file to read it with clear typography or listen with your browser’s text-to-speech voice.</p><input ref={fileInput} type="file" accept=".txt,.md,.pdf,.pptx,text/plain,text/markdown,application/pdf" hidden onChange={(event) => void uploadDocument(event.target.files?.[0])} /><button className="primary-button" onClick={() => fileInput.current?.click()}><FileText size={15} />Open a document</button><span className="phase-note"><CircleHelp size={13} />PDF/PPTX files are extracted by the local service. Scanned-page OCR is not included.</span></div>
+      <div className="surface document-viewer"><div className="document-toolbar"><div><p className="eyebrow">CURRENT DOCUMENT</p><h3>{documentName || "No document selected"}</h3></div><div className="reader-controls"><button className="icon-button" aria-label={isReading ? "Pause reading" : "Read aloud"} onClick={toggleRead}>{isReading ? <Pause size={16} /> : <Volume2 size={16} />}</button><button className="icon-button" aria-label="Stop reading" onClick={() => { window.speechSynthesis.cancel(); setIsReading(false); }}><VolumeX size={16} /></button></div></div><div className="document-content">{documentBlocks.length ? documentBlocks.map((block, index) => block.type === "heading" ? <h3 key={index}>{block.text}</h3> : block.type === "list_item" ? <ul key={index}><li>{block.text}</li></ul> : <p key={index}>{block.text}</p>) : documentText ? documentText.split(/\n\s*\n/).map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 12)}`}>{paragraph}</p>) : <div className="empty-document"><FileText size={25} /><p>Your document will appear here.</p><span>Supported formats: TXT, Markdown, PDF, and PPTX.</span></div>}{documentWarnings.map((warning) => <p className="fine-print" key={warning}>{warning}</p>)}</div>{documentText && <div className="dictation-actions"><span className="fine-print">AI simplification sends up to 20,000 characters to Google Gemini when selected.</span><button className="secondary-button" disabled={simplifying} onClick={() => void simplifyDocument()}>{simplifying ? "Simplifying…" : "Simplify with Gemini"}</button></div>}</div>
     </section>
   );
 

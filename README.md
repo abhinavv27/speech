@@ -29,13 +29,23 @@ Start the service in a separate PowerShell window with `.\run-backend.ps1`. The 
 - Playback approval requires both a Deaf ISL signer and an ISL interpreter, plus consent, a redistributable asset license, a valid digest, and valid keyframe bounds.
 - The playable catalog is intentionally empty; the four visible phrase mappings are illustrative text only. See [the ISL content review guide](docs/isl-content-review.md).
 
+## Phase 4 — Dost and accessible documents (complete)
+
+- Dost supports Teacher/Friend modes, English/Hindi/Hinglish, and child/teen/adult answer styles. Gemini requests go through the local backend; chat is not stored by the API request.
+- PDF/PPTX text and basic structure are extracted locally (25 MB upload limit, 200 PDF pages, 500 slides). Scanned PDF OCR is not included.
+- AI document simplification is a separate user action. It sends at most 20,000 characters to Google Gemini; the original file is unchanged.
+- Copy `.env.example` to `.env`, add your own Google AI Studio key, and restart `run-backend.ps1` to enable Gemini. `.env` is git-ignored. Never commit API keys.
+- Browser speech synthesis can read the extracted or simplified document aloud.
+
+Start with `Copy-Item .env.example .env`, then edit `.env` locally. The backend binds to loopback and serves the browser app from localhost only. Without a key, document parsing still works locally and Gemini actions return a setup message.
+
 ## Current limits
 
-The phrase matcher covers four demo phrases. Browser speech recognition availability depends on browser support and may use a browser-managed speech service; choose local system audio for local Faster-Whisper transcription. The 3D figure is a neutral pose, not a signing avatar. No ISL sign clips are shipped until review and licensing are in place. Dost is not yet connected to an AI provider. PDF/PPTX parsing and sign-to-speech are future phases. Aster is not an interpreter and is not a substitute for one.
+The phrase matcher covers four demo phrases. Browser speech recognition availability depends on browser support and may use a browser-managed speech service; choose local system audio for local Faster-Whisper transcription. The 3D figure is a neutral pose, not a signing avatar. No ISL sign clips are shipped until review and licensing are in place. Scanned PDF OCR is not included. Dost uses a user-provided Gemini API key and may produce incorrect answers. Aster is not an interpreter and is not a substitute for one.
 
 ## Run locally
 
-Requirements: Node.js 22.12 or newer.
+Requirements: Node.js 22.12 or newer. Python 3.11+ is needed for the local service and PDF/PPTX extraction.
 
 ```powershell
 npm install
@@ -49,7 +59,7 @@ Open the local URL printed by Vite. Browser microphone access works on `localhos
 1. **Workspace foundation:** accessible Vite/React app and local browser capabilities. Complete.
 2. **Desktop speech pipeline:** Windows system-audio capture, local FastAPI service, live transcription, clear capture state, and session controls. Complete.
 3. **ISL content and avatar:** versioned, provenance-tracked signs reviewed with Deaf ISL contributors; real avatar playback only for reviewed content. Review gate and 3D stage complete; assets pending community review.
-4. **Dost and accessible documents:** secured AI service integration, structured PDF/PPTX extraction, and age/language-aware tutor behavior.
+4. **Dost and accessible documents:** local Gemini proxy, structured PDF/PPTX extraction, and age/language-aware tutor behavior. Complete; requires the user's Gemini API key.
 5. **Sign-to-speech:** webcam capture, consented ISL dataset process, recognition with signer-independent evaluation, editable text, local speech, and virtual microphone integration.
 6. **Release readiness:** accessibility review, privacy controls, performance measurement, Windows packaging, and community evaluation.
 
