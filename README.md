@@ -39,6 +39,13 @@ Start the service in a separate PowerShell window with `.\run-backend.ps1`. The 
 
 Start with `Copy-Item .env.example .env`, then edit `.env` locally. The backend binds to loopback and serves the browser app from localhost only. Without a key, document parsing still works locally and Gemini actions return a setup message.
 
+## Phase 5 — Sign input prototype (partial)
+
+- Optional camera preview with MediaPipe hand landmarks drawn in the browser. Camera frames are not uploaded by this feature.
+- Manual editable text can be read aloud with browser speech synthesis.
+- No ISL gesture classifier, alphabet model, prediction stabilizer, or virtual microphone routing is included. Those require consented signer data, Deaf-led evaluation, and a supported audio-device integration. The camera page states these limits before capture.
+- The MediaPipe WASM runtime and hand landmark model load from public CDNs; internet access is needed. MediaPipe processes camera frames locally, while its SDK may send usage metrics.
+
 ## Current limits
 
 The phrase matcher covers four demo phrases. Browser speech recognition availability depends on browser support and may use a browser-managed speech service; choose local system audio for local Faster-Whisper transcription. The 3D figure is a neutral pose, not a signing avatar. No ISL sign clips are shipped until review and licensing are in place. Scanned PDF OCR is not included. Dost uses a user-provided Gemini API key and may produce incorrect answers. Aster is not an interpreter and is not a substitute for one.
@@ -60,7 +67,7 @@ Open the local URL printed by Vite. Browser microphone access works on `localhos
 2. **Desktop speech pipeline:** Windows system-audio capture, local FastAPI service, live transcription, clear capture state, and session controls. Complete.
 3. **ISL content and avatar:** versioned, provenance-tracked signs reviewed with Deaf ISL contributors; real avatar playback only for reviewed content. Review gate and 3D stage complete; assets pending community review.
 4. **Dost and accessible documents:** local Gemini proxy, structured PDF/PPTX extraction, and age/language-aware tutor behavior. Complete; requires the user's Gemini API key.
-5. **Sign-to-speech:** webcam capture, consented ISL dataset process, recognition with signer-independent evaluation, editable text, local speech, and virtual microphone integration.
+5. **Sign-to-speech:** camera preview and local landmarks implemented. ISL recognition, signer-independent evaluation, and virtual microphone integration remain future work pending consented data and accessible system audio routing.
 6. **Release readiness:** accessibility review, privacy controls, performance measurement, Windows packaging, and community evaluation.
 
 Translation quality and sign recognition must be evaluated with Deaf ISL signers. A model score or latency target alone does not establish that a translation is correct or understandable.

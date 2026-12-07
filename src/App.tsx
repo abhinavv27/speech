@@ -6,10 +6,10 @@ const AvatarScene = lazy(() => import("./components/AvatarScene"));
 import {
   Accessibility, AudioLines, BookOpen, ChevronDown, CircleHelp,
   FileText, Home, Languages, Library, Mic, MicOff, MoreHorizontal, Pause,
-  Send, Settings2, Sparkles, Volume2, VolumeX, Zap,
+  Send, Settings2, Sparkles, Volume2, VolumeX,
 } from "lucide-react";
 
-type Page = "overview" | "interpreter" | "dost" | "library" | "dictation";
+type Page = "overview" | "interpreter" | "dost" | "library" | "dictation" | "sign-to-speech";
 type RecognitionResult = { isFinal: boolean; 0: { transcript: string } };
 type RecognitionEvent = Event & { resultIndex: number; results: ArrayLike<RecognitionResult> };
 type Recognition = {
@@ -39,6 +39,7 @@ const navItems: { id: Page; label: string; icon: typeof Home }[] = [
   { id: "dost", label: "Dost tutor", icon: Sparkles },
   { id: "library", label: "Accessible library", icon: Library },
   { id: "dictation", label: "Voice studio", icon: AudioLines },
+  { id: "sign-to-speech", label: "Sign input", icon: Accessibility },
 ];
 
 function matchPhrase(text: string) {
@@ -69,12 +70,21 @@ function App() {
   const [documentBlocks, setDocumentBlocks] = useState<DocumentBlock[]>([]);
   const [documentWarnings, setDocumentWarnings] = useState<string[]>([]);
   const [simplifying, setSimplifying] = useState(false);
+  const [signCapture, setSignCapture] = useState(false);
+  const [signText, setSignText] = useState("");
+  const [signStatus, setSignStatus] = useState("Camera is off");
   const [isReading, setIsReading] = useState(false);
   const [dictation, setDictation] = useState("");
   const recognitionRef = useRef<Recognition | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const fileInput = useRef<HTMLInputElement>(null);
+  const signVideo = useRef<HTMLVideoElement>(null);
+  const signCanvas = useRef<HTMLCanvasElement>(null);
+  const signStream = useRef<MediaStream | null>(null);
+  const handLandmarker = useRef<import("@mediapipe/tasks-vision").HandLandmarker | null>(null);
+  const frameRequest = useRef<number | null>(null);
+  const stablePrediction = useRef<{ value: string; frames: number }>({ value: "", frames: 0 });
   const activeCaptureRef = useRef<"browser" | "dictation" | "system" | null>(null);
 
   const notify = (message: string) => {
@@ -225,6 +235,8 @@ function App() {
     socketRef.current?.close();
     if (activeCaptureRef.current === "system") void fetch("http://127.0.0.1:8765/api/session/stop", { method: "POST" }).catch(() => undefined);
     window.speechSynthesis?.cancel();
+    if (frameRequest.current !== null) cancelAnimationFrame(frameRequest.current);
+    handLandmarker.current?.close(); signStream.current?.getTracks().forEach((track) => track.stop());
     window.clearTimeout(toastTimer.current);
   }, []);
 
@@ -335,6 +347,44 @@ function App() {
     finally { setSimplifying(false); }
   };
 
+  const stopSignCapture = () => {
+    if (frameRequest.current !== null) cancelAnimationFrame(frameRequest.current);
+    frameRequest.current = null;
+    handLandmarker.current?.close(); handLandmarker.current = null;
+    signStream.current?.getTracks().forEach((track) => track.stop()); signStream.current = null;
+    if (signVideo.current) signVideo.current.srcObject = null;
+    setSignCapture(false); setSignStatus("Camera is off"); stablePrediction.current = { value: "", frames: 0 };
+  };
+
+  const startSignCapture = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) { notify("Camera access requires localhost or HTTPS in a supported browser."); return; }
+    setSignStatus("Loading local hand tracker…");
+    try {
+      const vision = await import("@mediapipe/tasks-vision");
+      const files = await vision.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm");
+      const model = await vision.HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate: "GPU" }, runningMode: "VIDEO", numHands: 2 });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+      signStream.current = stream; handLandmarker.current = model;
+      if (!signVideo.current) throw new Error("Camera preview is unavailable.");
+      signVideo.current.srcObject = stream; await signVideo.current.play();
+      setSignCapture(true); setSignStatus("Tracking hands locally · no sign classifier loaded");
+      const draw = () => {
+        const video = signVideo.current; const canvas = signCanvas.current; const tracker = handLandmarker.current;
+        if (!video || !canvas || !tracker || video.readyState < 2) { frameRequest.current = requestAnimationFrame(draw); return; }
+        const ctx = canvas.getContext("2d"); if (!ctx) return;
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight; ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const result = tracker.detectForVideo(video, performance.now());
+        for (const landmarks of result.landmarks) {
+          ctx.fillStyle = "#7b5be6"; ctx.strokeStyle = "#d4c9ff"; ctx.lineWidth = 3;
+          for (const point of landmarks) { ctx.beginPath(); ctx.arc(point.x * canvas.width, point.y * canvas.height, 4, 0, Math.PI * 2); ctx.fill(); }
+          for (const edge of vision.HandLandmarker.HAND_CONNECTIONS) { const from = landmarks[edge.start]; const to = landmarks[edge.end]; ctx.beginPath(); ctx.moveTo(from.x * canvas.width, from.y * canvas.height); ctx.lineTo(to.x * canvas.width, to.y * canvas.height); ctx.stroke(); }
+        }
+        frameRequest.current = requestAnimationFrame(draw);
+      };
+      frameRequest.current = requestAnimationFrame(draw);
+    } catch (error) { stopSignCapture(); setSignStatus("Camera is off"); notify(error instanceof Error ? error.message : "Could not start the local hand tracker."); }
+  };
+
   const handleKeyboard = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") sendDostMessage();
   };
@@ -395,6 +445,18 @@ function App() {
     <section className="surface dictation-workspace"><div className="feature-heading"><div><p className="eyebrow">VOICE TO TEXT</p><h2>Voice studio</h2><p>Capture your ideas, review the transcript, then copy or save it.</p></div><div className="dost-orb"><AudioLines size={24} /></div></div><div className="session-tools dictation-tools"><label className="select-control"><Languages size={15} /><select value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option><option value="en-US">English (US)</option></select><ChevronDown size={13} /></label><button className={`primary-button ${listening && page === "dictation" ? "recording" : ""}`} onClick={() => listening ? stopListening() : startListening("dictation")} aria-pressed={listening && page === "dictation"}>{listening && page === "dictation" ? <MicOff size={15} /> : <Mic size={15} />}{listening && page === "dictation" ? "Stop dictation" : "Start dictation"}</button></div><label className="sr-only" htmlFor="dictation-text">Dictation transcript</label><textarea id="dictation-text" className="dictation-area" value={dictation} onChange={(event) => setDictation(event.target.value)} placeholder="Your dictated notes will appear here. You can also type or edit them." /><div className="dictation-actions"><span className="status-line"><i />{listening && page === "dictation" ? "Listening" : "Your audio is handled by browser speech recognition."}</span><div><button className="secondary-button" onClick={() => { void navigator.clipboard?.writeText(dictation); notify("Copied to clipboard."); }}>Copy text</button><button className="secondary-button" onClick={() => { const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([dictation], { type: "text/plain" })); link.download = "aster-dictation.txt"; link.click(); URL.revokeObjectURL(link.href); }}>Download .txt</button></div></div></section>
   );
 
+  const renderSignToSpeech = () => (
+    <section className="surface feature-workspace">
+      <div className="feature-heading"><div><p className="eyebrow">CAMERA TO TEXT</p><h2>Sign input workspace</h2><p>Preview your hands and landmarks locally. This prototype does not recognize ISL words or letters.</p></div><div className="dost-orb"><Accessibility size={24} /></div></div>
+      <div className="disclosure"><span className="info-symbol">i</span><p>Camera frames stay in this browser session. Hand landmark tracking loads its model and runtime from public CDNs. No classifier or validated sign dataset is included, so predictions and automatic speech are disabled.</p></div>
+      <div className="avatar-stage sign-camera-stage"><video ref={signVideo} muted playsInline aria-label="Local hand camera preview"/><canvas ref={signCanvas} aria-hidden="true"/><p className="avatar-caption" role="status">{signStatus}</p></div>
+      <div className="session-tools"><button className={`primary-button ${signCapture ? "recording" : ""}`} onClick={() => signCapture ? stopSignCapture() : void startSignCapture()} aria-pressed={signCapture}>{signCapture ? <MicOff size={15}/> : <Mic size={15}/>} {signCapture ? "Stop camera" : "Start camera preview"}</button><button className="secondary-button" onClick={() => { setSignText(""); setSignStatus(signCapture ? "Tracking hands locally · no sign classifier loaded" : "Camera is off"); }}>Clear text</button></div>
+      <label htmlFor="sign-output">Editable recognized text (manual entry only)</label><textarea id="sign-output" className="dictation-area" value={signText} onChange={(event) => setSignText(event.target.value)} placeholder="Until reviewed ISL training data and an evaluated classifier are available, type the message here." />
+      <div className="dictation-actions"><span className="status-line"><i/>{signCapture ? "Landmarks drawn locally" : "Camera stopped"}</span><button className="secondary-button" disabled={!signText.trim()} onClick={() => { const utterance = new SpeechSynthesisUtterance(signText); window.speechSynthesis.speak(utterance); }}>Speak typed text</button></div>
+      <p className="fine-print">For virtual microphone routing, install and select a virtual audio cable as the meeting microphone. This browser preview does not inject audio into Meet, Zoom, or Teams.</p>
+    </section>
+  );
+
   const renderOverview = () => (
     <div className="overview-layout"><section className="surface overview-hero"><div><p className="eyebrow">ACCESSIBILITY, BUILT AROUND YOU</p><h2>Learn. Grow. Belong.</h2><p>Aster brings communication, learning support, and accessible reading together in one workspace.</p><button className="primary-button" onClick={() => setPage("interpreter")}><Languages size={15} />Open live interpreter</button></div><div className="hero-art"><div className="hero-ring ring-a"/><div className="hero-ring ring-b"/><span>✳</span></div></section><div className="overview-cards"><button className="surface overview-card" onClick={() => setPage("interpreter")}><Languages size={20}/><h3>Live interpreter</h3><p>Speech transcript and demo phrase matching.</p><span>Open workspace ↗</span></button><button className="surface overview-card" onClick={() => setPage("dost")}><Sparkles size={20}/><h3>Dost tutor</h3><p>Teacher and Friend modes for learning support.</p><span>Explore Dost ↗</span></button><button className="surface overview-card" onClick={() => setPage("library")}><Library size={20}/><h3>Accessible library</h3><p>Read text files and listen with text to speech.</p><span>Open library ↗</span></button><button className="surface overview-card" onClick={() => setPage("dictation")}><AudioLines size={20}/><h3>Voice studio</h3><p>Dictate, edit, and export your notes.</p><span>Start dictating ↗</span></button></div><section className="surface roadmap-callout"><Accessibility size={19}/><p><strong>Built with care.</strong> Sign language is a full language. Aster does not claim open-ended ISL translation yet; sign content and avatar work must be reviewed with Deaf ISL signers.</p></section></div>
   );
@@ -413,11 +475,12 @@ function App() {
       <main className="main-content">
         <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{title}</strong></div><div className="topbar-end"><span className="privacy-indicator"><i/>Private session</span><button className="help-button" onClick={() => notify("Aster is an early prototype. Share feedback from the repository.")} aria-label="Help"><CircleHelp size={17}/></button></div></header>
         <div className="page-content">
-          <section className="welcome-row"><div><p className="eyebrow">TUESDAY, DECEMBER 08, 2026</p><h1>{page === "overview" ? "Good morning, Abhinav." : title}<span>.</span></h1><p>{page === "interpreter" ? "Make spoken conversations easier to follow." : page === "overview" ? "A little more access in every conversation." : page === "dost" ? "Learning support that meets you where you are." : page === "library" ? "Your learning materials, in a format that works for you." : "A quiet space to capture your thoughts."}</p></div><div className="welcome-action"><span className="privacy-indicator"><i/>On-device session</span><button className="quiet-button" onClick={() => notify("How Aster works: choose a workspace, then follow its prompts.")}>How it works <span>↗</span></button></div></section>
+          <section className="welcome-row"><div><p className="eyebrow">ACCESSIBLE COMMUNICATION</p><h1>{page === "overview" ? "Learn. Grow. Belong." : title}<span>.</span></h1><p>{page === "interpreter" ? "Make spoken conversations easier to follow." : page === "overview" ? "A little more access in every conversation." : page === "dost" ? "Learning support that meets you where you are." : page === "library" ? "Your learning materials, in a format that works for you." : page === "sign-to-speech" ? "Local hand tracking and editable text." : "A quiet space to capture your thoughts."}</p></div><div className="welcome-action"><span className="privacy-indicator"><i/>On-device session</span><button className="quiet-button" onClick={() => notify("How Aster works: choose a workspace, then follow its prompts.")}>How it works <span>↗</span></button></div></section>
           {page === "interpreter" && renderInterpreter()}
           {page === "dost" && renderDost()}
           {page === "library" && renderLibrary()}
           {page === "dictation" && renderDictation()}
+          {page === "sign-to-speech" && renderSignToSpeech()}
           {page === "overview" && renderOverview()}
           <footer className="page-footer"><span>ASTER <i>·</i> EARLY ACCESS</span><span>Built for more accessible conversations.</span></footer>
         </div>
