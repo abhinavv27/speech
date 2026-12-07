@@ -1,28 +1,43 @@
 # Aster
 
-An early speech-to-sign accessibility prototype. **Aster is a working name.**
+**Learn. Grow. Belong.** An accessibility workspace for communication and learning.
 
-## Prototype status
+The product is being built in phases. Aster is a working product name.
 
-- Responsive speech-to-sign workspace.
-- Browser speech recognition where supported, with English (India), Hindi, and English (US) choices.
-- Editable transcript and a small set of reviewed phrase matches.
-- Animated interface preview and replay controls.
-- Clear disclosure: this is not open-ended ISL translation and the illustrated avatar is not validated signing.
+## Phase 1 — Accessible workspace foundation (complete)
 
-This prototype is for product exploration. It is not an interpreter and must not be used as a substitute for one.
+- Vite, React 18, and TypeScript application shell with responsive navigation.
+- Live interpreter workspace with browser speech recognition, editable transcript, language selection, and reviewed demo phrase matching.
+- Dost Teacher/Friend workspace shell.
+- Text/Markdown document reader with browser text-to-speech.
+- Voice dictation workspace with text export.
+- Keyboard shortcuts, focus indicators, reduced-motion support, and honest prototype disclosures.
+
+## Current limits
+
+The phrase matcher covers four demo phrases. Browser speech recognition availability depends on browser support and may use a browser-managed speech service. The illustrated figure is not a signing avatar. Dost is not yet connected to an AI provider. PDF/PPTX parsing, system audio capture, and sign-to-speech are future phases. Aster is not an interpreter and is not a substitute for one.
 
 ## Run locally
 
-Open `index.html` in a current browser. Microphone recognition generally requires HTTPS or `localhost` and browser support. No package installation is needed for this UI prototype.
+Requirements: Node.js 22.12 or newer.
+
+```powershell
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite. Browser microphone access works on `localhost` or HTTPS and requires permission. To create the production bundle, run `npm run build`.
 
 ## Roadmap
 
-1. Move the prototype to Vite, React, and TypeScript.
-2. Add a local FastAPI service for Windows system audio capture and Faster-Whisper.
-3. Define reviewed ISL content with signers and interpreters, including source and review metadata.
-4. Prototype an articulated avatar on a small reviewed sign set.
-5. Evaluate comprehension and latency with Deaf ISL users before expanding coverage.
+1. **Workspace foundation:** accessible Vite/React app and local browser capabilities. Complete.
+2. **Desktop speech pipeline:** Windows system-audio capture, local FastAPI service, live transcription, clear capture state, and session controls.
+3. **ISL content and avatar:** versioned, provenance-tracked signs reviewed with Deaf ISL contributors; real avatar playback only for reviewed content.
+4. **Dost and accessible documents:** secured AI service integration, structured PDF/PPTX extraction, and age/language-aware tutor behavior.
+5. **Sign-to-speech:** webcam capture, consented ISL dataset process, recognition with signer-independent evaluation, editable text, local speech, and virtual microphone integration.
+6. **Release readiness:** accessibility review, privacy controls, performance measurement, Windows packaging, and community evaluation.
+
+Translation quality and sign recognition must be evaluated with Deaf ISL signers. A model score or latency target alone does not establish that a translation is correct or understandable.
 
 ## Contributing
 

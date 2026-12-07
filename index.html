@@ -3,83 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f7f7f4" />
-    <meta name="description" content="Aster is an early speech-to-sign accessibility prototype." />
-    <title>Aster — Communication, made more accessible</title>
+    <meta name="theme-color" content="#f7f8f5" />
+    <meta name="description" content="Aster is an accessibility workspace for communication and learning." />
+    <title>Aster — Learn. Grow. Belong.</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <div class="app-shell">
-      <aside class="rail" aria-label="Main navigation">
-        <a class="brand-mark" href="#home" aria-label="Aster home"><span class="brand-symbol">a</span></a>
-        <nav class="rail-nav">
-          <a class="rail-link active" href="#home" aria-label="Home"><span>⌂</span></a>
-          <a class="rail-link" href="#translate" aria-label="Live translate"><span>◉</span></a>
-          <a class="rail-link" href="#library" aria-label="Library"><span>▤</span></a>
-          <a class="rail-link" href="#settings" aria-label="Settings"><span>⚙</span></a>
-        </nav>
-        <button class="profile" aria-label="Profile settings">AS</button>
-      </aside>
-
-      <main id="home">
-        <header class="topbar">
-          <div class="breadcrumb"><span class="crumb-muted">Workspace</span><span class="slash">/</span><span>Live translation</span></div>
-          <div class="topbar-actions"><span class="privacy"><i></i> On-device session</span><button class="icon-button" aria-label="Help">?</button></div>
-        </header>
-
-        <section class="welcome">
-          <div><p class="eyebrow">TUESDAY, DECEMBER 08, 2026</p><h1>Good morning, Abhinav<span class="period">.</span></h1><p class="subheading">Make spoken conversations easier to follow.</p></div>
-          <button class="quiet-button" id="helpButton">How it works <span>↗</span></button>
-        </section>
-
-        <section class="workspace-grid" id="translate" aria-label="Speech to sign workspace">
-          <article class="panel translation-panel">
-            <div class="panel-heading"><div><div class="section-label"><span class="live-dot"></span> LIVE SESSION</div><h2>Speech to signs</h2></div><button class="more-button" aria-label="More options">•••</button></div>
-            <div class="session-controls">
-              <label class="select-wrap"><span class="sr-only">Spoken language</span><select id="language"><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option><option value="en-US">English (US)</option></select><span class="chevron">⌄</span></label>
-              <button class="audio-toggle" id="audioToggle" aria-pressed="false"><span class="mic-icon">●</span><span id="audioLabel">Start listening</span><kbd>Space</kbd></button>
-            </div>
-            <div class="transcript-area">
-              <div class="area-label"><span>TRANSCRIPT</span><button id="clearTranscript" class="text-button">Clear</button></div>
-              <p class="transcript-text" id="transcriptText">Your words will appear here as you speak.</p>
-              <p class="transcript-hint" id="transcriptHint">Select “Start listening” to begin. Microphone audio stays in your browser.</p>
-            </div>
-            <div class="divider"></div>
-            <div class="area-label"><span>ISL GLOSS PREVIEW</span><span class="draft-badge">REVIEWED DEMO</span></div>
-            <div class="gloss-row" id="glossRow"><span class="gloss-placeholder">A matching phrase will appear here.</span></div>
-            <div class="notice"><span class="notice-icon">i</span><p>This prototype matches a small set of reviewed phrases. It does not translate open-ended speech into fluent ISL.</p></div>
-            <div class="panel-footer"><span class="session-status"><i></i><span id="sessionStatus">Ready when you are</span></span><button class="footer-link" id="editButton">Edit transcript <span>↗</span></button></div>
-          </article>
-
-          <article class="panel avatar-panel">
-            <div class="panel-heading"><div><div class="section-label">SIGNING PREVIEW</div><h2>Your interpreter</h2></div><button class="avatar-menu" aria-label="Avatar settings">⚙</button></div>
-            <div class="avatar-stage" id="avatarStage">
-              <div class="stage-orbit orbit-one"></div><div class="stage-orbit orbit-two"></div>
-              <div class="avatar-bust" aria-hidden="true">
-                <div class="avatar-hair"></div><div class="avatar-neck"></div><div class="avatar-face"><span class="eye left-eye"></span><span class="eye right-eye"></span><span class="brow left-brow"></span><span class="brow right-brow"></span><span class="nose"></span><span class="smile"></span></div>
-                <div class="avatar-body"></div>
-                <div class="avatar-arm arm-left"><span class="hand hand-left"><i></i><i></i><i></i><i></i></span></div>
-                <div class="avatar-arm arm-right"><span class="hand hand-right"><i></i><i></i><i></i><i></i></span></div>
-              </div>
-              <div class="avatar-caption" id="avatarCaption">Ready to begin</div>
-              <div class="stage-controls"><button id="replayButton" aria-label="Replay sign sequence" title="Replay">↻</button><button id="pauseButton" aria-label="Pause sign sequence" title="Pause">Ⅱ</button><label class="speed-control"><span class="sr-only">Avatar speed</span><select id="speedSelect"><option value="1">1×</option><option value="0.75">0.75×</option><option value="0.5">0.5×</option></select><span>⌄</span></label><button id="fullscreenButton" aria-label="Expand preview" title="Expand">⛶</button></div>
-            </div>
-            <div class="avatar-meta"><div class="avatar-name"><span class="avatar-mini">A</span><div><strong>Aster guide</strong><span>ISL phrase preview</span></div></div><span class="ready-pill" id="avatarState"><i></i> Ready</span></div>
-          </article>
-        </section>
-
-        <section class="bottom-grid">
-          <article class="panel phrase-panel"><div class="bottom-heading"><div><p class="eyebrow">QUICK START</p><h3>Try a reviewed phrase</h3></div><span class="phrase-count">4 phrases</span></div><div class="phrase-list" id="phraseList"></div></article>
-          <article class="panel note-panel" id="library"><div class="note-icon">✳</div><div><p class="eyebrow">A NOTE ON ISL</p><h3>Sign languages have their own grammar.</h3><p>We’re building this with ISL signers and interpreters. Your feedback helps us make each phrase clearer and more natural.</p><button class="footer-link" id="feedbackButton">Share feedback <span>↗</span></button></div></article>
-        </section>
-        <footer class="page-footer"><span>ASTER <span class="footer-dot">·</span> EARLY ACCESS PROTOTYPE</span><span>Built for more accessible conversations.</span></footer>
-      </main>
-    </div>
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <dialog id="helpDialog"><form method="dialog"><button class="dialog-close" aria-label="Close">×</button><p class="eyebrow">HOW ASTER WORKS</p><h2>A careful first step.</h2><p>Speak a supported phrase or choose one below. Your browser transcribes your speech, then Aster shows a reviewed phrase match and a visual signing preview.</p><p>This prototype uses animated interface cues rather than a validated ISL avatar. It is intended for product exploration, not as an interpreter or accessibility replacement.</p><button class="primary-button">Got it</button></form></dialog>
-    <script src="./app.js"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
