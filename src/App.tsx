@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useEffect, useRef, useState } from "react";
+﻿import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { DEMO_PHRASES, getPlayableClip } from "./content/isl/demoPhrases";
 import type { DemoPhrase } from "./content/isl/types";
 
@@ -44,40 +44,48 @@ const brailleMap: Record<string, string> = { a:"â ",b:"â ƒ",c:"â ‰",d
 function toBraille(text: string) { return [...text.toLowerCase()].map((character) => brailleMap[character] ?? character).join(""); }
 
 function DostRobot() {
+  const uid = useId().replace(/:/g, "");
   return (
     <svg className="dost-robot-art" viewBox="0 0 360 390" role="img" aria-label="Dost, a friendly robot companion waving hello">
       <defs>
-        <linearGradient id="dost-shell" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff"/><stop offset=".56" stopColor="#f8f8f6"/><stop offset="1" stopColor="#cbd1d4"/></linearGradient>
-        <linearGradient id="dost-metal" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#aeb5bb"/><stop offset=".36" stopColor="#fff"/><stop offset=".73" stopColor="#e7e8e8"/><stop offset="1" stopColor="#aeb5bb"/></linearGradient>
-        <linearGradient id="dost-screen" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#16141b"/><stop offset="1" stopColor="#050509"/></linearGradient>
-        <linearGradient id="dost-body" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff"/><stop offset=".6" stopColor="#edf0ee"/><stop offset="1" stopColor="#c9d0d1"/></linearGradient>
-        <filter id="dost-shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>
+        <linearGradient id={`dost-${uid}-shell`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ffffff"/><stop offset=".55" stopColor="#f4f6f6"/><stop offset="1" stopColor="#c5cdd1"/></linearGradient>
+        <linearGradient id={`dost-${uid}-metal`} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#abb5ba"/><stop offset=".35" stopColor="#ffffff"/><stop offset=".72" stopColor="#e4e8e9"/><stop offset="1" stopColor="#aab3b8"/></linearGradient>
+        <linearGradient id={`dost-${uid}-visor`} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#1c1b22"/><stop offset="1" stopColor="#08090d"/></linearGradient>
+        <linearGradient id={`dost-${uid}-torso`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ffffff"/><stop offset=".62" stopColor="#eef1f1"/><stop offset="1" stopColor="#cbd2d3"/></linearGradient>
+        <filter id={`dost-${uid}-blur`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
       </defs>
-      <ellipse cx="183" cy="365" rx="102" ry="14" fill="#9c777d" opacity=".16" filter="url(#dost-shadow)"/>
-      <g className="dost-bot-body">
-        <path d="M154 313l-1 32q-1 13 12 14l10 1q10 0 11-12l2-31m35-4 5 31q2 12 14 10l9-2q10-2 7-14l-8-31" fill="url(#dost-metal)" stroke="#aeb5b7" strokeWidth="3"/>
-        <path d="M160 348q-8 2-7 10l4 11q2 6 9 5l12-2q7-1 7-8l-1-11q-1-7-8-6zM229 342q-7 2-5 9l4 13q2 7 9 5l12-3q7-2 5-9l-4-12q-2-7-9-5z" fill="#f1a6d2"/>
-        <path d="M143 226q37-19 79-6 32 10 39 39l-8 55q-5 30-35 36-37 8-69-4-27-10-27-40l1-48q0-23 20-32z" fill="url(#dost-body)" stroke="#cbd1d2" strokeWidth="3"/>
-        <path d="M146 234q20-11 43-9" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" opacity=".9"/>
-        <rect x="151" y="246" width="39" height="42" rx="12" fill="#77e8f2" opacity=".9"/>
-        <text x="170" y="273" textAnchor="middle" fontSize="18" fontWeight="700" fill="#fff">D</text>
-        <path className="dost-wave-arm" d="M138 238q-17-6-27-19l-13-20" fill="none" stroke="#17191c" strokeWidth="17" strokeLinecap="round"/>
-        <path className="dost-wave-arm" d="M138 238q-17-6-27-19l-13-20" fill="none" stroke="url(#dost-metal)" strokeWidth="12" strokeLinecap="round"/>
-        <circle cx="99" cy="199" r="12" fill="#22252a"/><circle cx="99" cy="199" r="7" fill="#d9dddf"/>
-        <path className="dost-wave-hand" d="M96 195l-15-33m17 33-4-39m5 39 8-35m-10 39 20-27" fill="none" stroke="#24272b" strokeWidth="7" strokeLinecap="round"/>
-        <path d="M250 241l21 28 27 34" fill="none" stroke="#202327" strokeWidth="16" strokeLinecap="round"/>
-        <path d="M250 241l21 28 27 34" fill="none" stroke="url(#dost-metal)" strokeWidth="11" strokeLinecap="round"/>
-        <circle cx="271" cy="269" r="11" fill="#202327"/><circle cx="271" cy="269" r="6" fill="#d9dddf"/>
-        <path d="M293 301l10 10m-10-10 1 15m9-15 10 9m-10-9 2 17" fill="none" stroke="#25282b" strokeWidth="5" strokeLinecap="round"/>
-        <path d="M160 205l-6-20m61 18 3-20" stroke="#272a2e" strokeWidth="13" strokeLinecap="round"/>
-        <path d="M147 78q8-30 44-35l55 1q40 6 47 43l-2 63q-4 32-35 42-38 12-79 1-32-9-34-43z" fill="url(#dost-shell)" stroke="#c4cbcf" strokeWidth="3"/>
-        <path d="M155 99q3-21 27-26l67-1q28 4 32 27l-1 32q-3 18-24 22-42 9-79 0-21-5-22-23z" fill="url(#dost-screen)"/>
-        <path d="M161 88q10-26 42-30" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" opacity=".85"/>
-        <path d="M186 111h8v12h-8zm33 20h8v8h-8zm23-17h8v13h-8z" fill="#f052c7"/>
-        <path d="M188 139q17 13 34 0" fill="none" stroke="#ed59c5" strokeWidth="5" strokeLinecap="round"/>
-        <ellipse cx="143" cy="113" rx="14" ry="24" fill="url(#dost-shell)" stroke="#c4cbcf" strokeWidth="3"/>
-        <ellipse cx="296" cy="113" rx="14" ry="24" fill="url(#dost-shell)" stroke="#c4cbcf" strokeWidth="3"/>
-        <rect x="184" y="181" width="49" height="13" rx="6" fill="#44484b"/>
+      <ellipse cx="185" cy="365" rx="84" ry="12" fill="#72606b" opacity=".14" filter={`url(#dost-${uid}-blur)`}/>
+      <g className="dost-bot-body" strokeLinejoin="round" strokeLinecap="round">
+        {/* legs */}
+        <path d="M158 308l-3 37q-1 10 8 11h11q8-1 9-9l4-36m29-1 6 37q1 9 10 7l9-2q8-2 6-10l-8-35" fill={`url(#dost-${uid}-metal)`} stroke="#b7c0c4" strokeWidth="3"/>
+        <path d="M157 348q-8 1-6 9l3 8q2 6 9 5l11-2q7-1 7-7l-1-9q-1-7-8-6zM229 345q-7 1-5 8l3 11q2 7 9 5l10-3q7-2 5-8l-3-10q-2-7-9-5z" fill="#ee9fcf" stroke="#d58fbd" strokeWidth="2"/>
+        {/* arms behind the body */}
+        <path className="dost-wave-arm" d="M137 238q-12-7-23-20l-13-19" fill="none" stroke="#24272b" strokeWidth="25"/>
+        <path className="dost-wave-arm" d="M137 238q-12-7-23-20l-13-19" fill="none" stroke={`url(#dost-${uid}-metal)`} strokeWidth="17"/>
+        <circle cx="101" cy="199" r="13" fill="#25292d"/><circle cx="101" cy="199" r="8" fill={`url(#dost-${uid}-metal)`}/>
+        <path d="M248 239q13 14 22 30l23 31" fill="none" stroke="#24272b" strokeWidth="24"/>
+        <path d="M248 239q13 14 22 30l23 31" fill="none" stroke={`url(#dost-${uid}-metal)`} strokeWidth="16"/>
+        <path d="M284 294q-5 2-3 9l4 16q2 7 9 5l12-4q7-2 5-9l-4-12q-2-6-8-4l-10 3z" fill={`url(#dost-${uid}-metal)`} stroke="#282c30" strokeWidth="2.5"/>
+        <path d="M291 317l5 6m4-9 5 6" fill="none" stroke="#62696d" strokeWidth="2"/>
+        <circle cx="270" cy="269" r="12" fill="#25292d"/><circle cx="270" cy="269" r="7" fill={`url(#dost-${uid}-metal)`}/>
+        {/* smooth torso */}
+        <path d="M143 226q34-20 77-10 38 8 45 40l-8 58q-4 31-35 39-38 9-72-4-29-11-28-42l2-48q1-22 19-33z" fill={`url(#dost-${uid}-torso)`} stroke="#c5cdd0" strokeWidth="3"/>
+        <path d="M151 236q18-10 38-9" fill="none" stroke="#ffffff" strokeWidth="8" opacity=".9"/>
+        <rect x="151" y="246" width="39" height="42" rx="12" fill="#75e1ee"/>
+        <text x="170.5" y="273" textAnchor="middle" fontSize="17" fontWeight="700" fill="#ffffff" fontFamily="Arial,sans-serif">D</text>
+        {/* raised open hand, with a continuous forearm and soft glove silhouette */}
+        <path className="dost-wave-hand" d="M96 196q-10-1-14-9l-5-12q-2-7 3-9 5-1 7 5l3 7-1-21q0-7 5-7 6 0 6 7l1 18 5-16q2-6 7-4 5 2 3 8l-5 17 9-11q4-5 8-1 4 4 0 9l-12 17q-7 10-19 2z" fill={`url(#dost-${uid}-metal)`} stroke="#24272b" strokeWidth="3"/>
+        {/* short neck and rounded helmet */}
+        <path d="M160 206l-5-18m57 17 4-18" stroke="#25292d" strokeWidth="14"/>
+        <path d="M147 82q7-34 44-40l56 1q42 7 48 47l-2 56q-4 34-36 44-38 12-80 1-32-9-34-44z" fill={`url(#dost-${uid}-shell)`} stroke="#c4cdd1" strokeWidth="3"/>
+        <path d="M157 101q3-22 27-28l65-1q28 4 32 27l-1 31q-3 19-24 24-40 9-77 0-21-5-22-23z" fill={`url(#dost-${uid}-visor)`}/>
+        <path d="M164 89q10-25 39-29" fill="none" stroke="#ffffff" strokeWidth="7" opacity=".9"/>
+        {/* simple pixel expression */}
+        <path d="M184 111h8v13h-8zm36 20h8v8h-8zm23-17h8v13h-8z" fill="#f052c7"/>
+        <path d="M188 140q17 11 34 0" fill="none" stroke="#f052c7" strokeWidth="5"/>
+        <ellipse cx="143" cy="116" rx="13" ry="22" fill={`url(#dost-${uid}-shell)`} stroke="#c4cdd1" strokeWidth="3"/>
+        <ellipse cx="298" cy="116" rx="13" ry="22" fill={`url(#dost-${uid}-shell)`} stroke="#c4cdd1" strokeWidth="3"/>
+        <rect x="183" y="186" width="49" height="12" rx="6" fill="#45494c"/>
       </g>
     </svg>
   );
