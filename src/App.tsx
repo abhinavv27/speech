@@ -6,7 +6,7 @@ const AvatarScene = lazy(() => import("./components/AvatarScene"));
 import {
   Accessibility, AudioLines, BookOpen, ChevronDown, CircleHelp,
   FileText, Home, Languages, Library, Mic, MicOff, MoreHorizontal, Pause,
-  Send, Settings2, Sparkles, Volume2, VolumeX,
+  Play, RotateCcw, Send, Settings2, Sparkles, Volume2, VolumeX,
 } from "lucide-react";
 
 type Page = "overview" | "interpreter" | "dost" | "library" | "dictation" | "sign-to-speech" | "live-communication" | "avatar" | "desktop" | "accessibility-settings";
@@ -30,6 +30,14 @@ type SpeechWindow = Window & {
 type AudioDevice = { id: string; name: string; is_default: boolean };
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type DocumentBlock = { type: "heading" | "paragraph" | "list_item" | "notice"; text: string; location?: string };
+type AvatarPreviewState = "idle" | "listening" | "processing" | "namaste" | "thank-you";
+const avatarStates: { id: AvatarPreviewState; label: string; description: string }[] = [
+  { id: "idle", label: "Idle", description: "Resting, ready to communicate" },
+  { id: "listening", label: "Listening", description: "Paying attention to your signs" },
+  { id: "processing", label: "Processing", description: "Preparing a response" },
+  { id: "namaste", label: "Signing: Namaste", description: "Greeting preview · illustrative motion only" },
+  { id: "thank-you", label: "Signing: Thank You", description: "Thank-you preview · illustrative motion only" },
+];
 
 const phrases = DEMO_PHRASES;
 const brailleMap: Record<string, string> = { a:"â ",b:"â ƒ",c:"â ‰",d:"â ™",e:"â ‘",f:"â ‹",g:"â ›",h:"â “",i:"â Š",j:"â š",k:"â …",l:"â ‡",m:"â ",n:"â ",o:"â •",p:"â ",q:"â Ÿ",r:"â —",s:"â Ž",t:"â ž",u:"â ¥",v:"â §",w:"â º",x:"â ­",y:"â ½",z:"â µ"," ":" ",".":"â ²",",":"â ‚","?":"â ¦","!":"â –","'":"â „","-":"â ¤" };
@@ -86,6 +94,10 @@ function App() {
   const [reduceMotion, setReduceMotion] = useState(() => localStorage.getItem("aster-reduce-motion") === "true");
   const [liveDraft, setLiveDraft] = useState("");
   const [liveQueue, setLiveQueue] = useState<string[]>([]);
+  const [avatarPreviewState, setAvatarPreviewState] = useState<AvatarPreviewState>("idle");
+  const [avatarPlayKey, setAvatarPlayKey] = useState(0);
+  const [avatarSpeed, setAvatarSpeed] = useState("1");
+  const [avatarPlaying, setAvatarPlaying] = useState(false);
   const [simplifying, setSimplifying] = useState(false);
   const [signCapture, setSignCapture] = useState(false);
   const [signText, setSignText] = useState("");
@@ -558,9 +570,46 @@ function App() {
     </section>
   );
 
-  const renderAvatar = () => (
-    <section className="surface feature-workspace"><div className="feature-heading"><div><p className="eyebrow">SIGNING AVATAR</p><h2>Avatar preview</h2><p>Reviewed sign clips and compatible rigged assets can play here after content review.</p></div><div className="dost-orb"><Accessibility size={24}/></div></div><div className="avatar-stage"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><Suspense fallback={<div className="avatar-load" role="status">Loading avatar?</div>}><AvatarScene/></Suspense><p className="avatar-caption">Neutral pose ? no reviewed signing assets available</p></div><div className="disclosure"><span className="info-symbol">i</span><p>This 3D figure is a visual placeholder. It does not perform ISL signs. The clip library requires consent, licensing, and Deaf signer/interpreter review.</p></div><button className="secondary-button" onClick={()=>setPage("interpreter")}>View speech workspace</button></section>
-  );
+  const renderAvatar = () => {
+    const currentState = avatarStates.find((state) => state.id === avatarPreviewState) ?? avatarStates[0];
+    const playAvatarPreview = () => {
+      setAvatarPlaying(true);
+      setAvatarPlayKey((key) => key + 1);
+      window.setTimeout(() => setAvatarPlaying(false), 2700);
+    };
+    return (
+      <section className="surface avatar-workspace">
+        <div className="avatar-preview-layout">
+          <div className="avatar-preview-left">
+            <div className={`friendly-avatar-stage state-${avatarPreviewState} ${avatarPlaying ? "avatar-playing" : ""}`}>
+              <div className="avatar-halo" />
+              <div className="friendly-avatar" key={avatarPlayKey} style={{ "--avatar-speed": `${avatarSpeed}s` } as React.CSSProperties} aria-hidden="true">
+                <span className="avatar-shadow" />
+                <span className="avatar-neck" />
+                <span className="avatar-head"><i className="avatar-eye eye-left"/><i className="avatar-eye eye-right"/><i className="avatar-smile"/></span>
+                <span className="avatar-body"><i/></span>
+                <span className="avatar-arm avatar-arm-left"><i/></span><span className="avatar-arm avatar-arm-right"><i/></span>
+              </div>
+            </div>
+            <span className={`avatar-state-pill state-pill-${avatarPreviewState}`}>{currentState.label}</span>
+            <p className="avatar-state-description" aria-live="polite">{currentState.description}</p>
+            <div className="avatar-play-controls">
+              <button className="primary-button" onClick={playAvatarPreview}><Play size={15}/>Play</button>
+              <button className="icon-button" aria-label="Replay preview" onClick={playAvatarPreview}><RotateCcw size={16}/></button>
+              <label className="avatar-speed"><span className="sr-only">Preview speed</span><select value={avatarSpeed} onChange={(event) => setAvatarSpeed(event.target.value)}><option value="1.25">0.75×</option><option value="1">1×</option><option value="0.65">1.5×</option></select></label>
+            </div>
+          </div>
+          <div className="avatar-state-panel">
+            <h3>Select avatar state</h3>
+            <div className="avatar-state-list" role="group" aria-label="Select avatar preview state">
+              {avatarStates.map((state) => <button key={state.id} className={`avatar-state-option ${avatarPreviewState === state.id ? "selected" : ""}`} aria-pressed={avatarPreviewState === state.id} onClick={() => setAvatarPreviewState(state.id)}><span className={`avatar-state-tag state-pill-${state.id}`}>{state.label}</span><span>{state.description}</span>{avatarPreviewState === state.id && <i aria-hidden="true"/>}</button>)}
+            </div>
+            <div className="avatar-preview-note">This friendly illustration and its motion are placeholders. They do not demonstrate accurate ISL handshapes, facial grammar, or signing. Sign clips will be added only after licensing and Deaf-led review.</div>
+          </div>
+        </div>
+      </section>
+    );
+  };
 
   const renderDesktop = () => (
     <section className="surface feature-workspace"><div className="feature-heading"><div><p className="eyebrow">DESKTOP COMPANION</p><h2>Coming later</h2><p>A transparent always-on-top signing overlay is a planned desktop feature.</p></div><span className="status-chip">Preview</span></div><div className="desktop-preview"><div className="desktop-window"><div className="window-dots"><i/><i/><i/></div><div className="window-placeholder"><Accessibility size={30}/><strong>Aster overlay</strong><span>Desktop integration is not built yet</span></div></div><ul><li>Windows desktop packaging is still in development.</li><li>No global shortcut or always-on-top window is installed.</li><li>Reviewed ISL avatar clips are not available yet.</li></ul></div></section>
@@ -619,7 +668,7 @@ function App() {
       <main className="main-content">
         <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{title}</strong></div><div className="topbar-end"><span className="privacy-indicator"><i/>Private session</span><button className={`voice-nav-button ${voiceNavigation ? "active" : ""}`} onClick={startVoiceNavigation} aria-pressed={voiceNavigation}><Mic size={14}/>{voiceNavigation ? "Listening…" : "Voice nav"}</button><button className="icon-button settings-shortcut" onClick={() => setPage("accessibility-settings")} aria-label="Accessibility settings"><Settings2 size={16}/></button><button className="help-button" onClick={() => notify("Aster is an early prototype. Share feedback from the repository.")} aria-label="Help"><CircleHelp size={17}/></button></div></header>
         <div className="page-content">
-          <section className="welcome-row"><div><p className="eyebrow">ACCESSIBLE COMMUNICATION</p><h1>{page === "overview" ? "Learn. Grow. Belong." : title}<span>.</span></h1><p>{page === "interpreter" ? "Make spoken conversations easier to follow." : page === "overview" ? "A little more access in every conversation." : page === "dost" ? "Learning support that meets you where you are." : page === "library" ? "Your learning materials, in a format that works for you." : page === "sign-to-speech" ? "Local hand tracking and editable text." : "A quiet space to capture your thoughts."}</p></div><div className="welcome-action"><span className="privacy-indicator"><i/>On-device session</span><button className="quiet-button" onClick={() => notify("How Aster works: choose a workspace, then follow its prompts.")}>How it works <span>â†—</span></button></div></section>
+          <section className="welcome-row"><div><p className="eyebrow">ACCESSIBLE COMMUNICATION</p><h1>{page === "overview" ? "Learn. Grow. Belong." : title}<span>.</span></h1><p>{page === "interpreter" ? "Make spoken conversations easier to follow." : page === "overview" ? "A little more access in every conversation." : page === "dost" ? "Learning support that meets you where you are." : page === "library" ? "Your learning materials, in a format that works for you." : page === "sign-to-speech" ? "Local hand tracking and editable text." : page === "avatar" ? "Explore the character states and preview controls." : "A quiet space to capture your thoughts."}</p></div><div className="welcome-action"><span className="privacy-indicator"><i/>On-device session</span><button className="quiet-button" onClick={() => notify("How Aster works: choose a workspace, then follow its prompts.")}>How it works <span>â†—</span></button></div></section>
           {page === "interpreter" && renderInterpreter()}
           {page === "dost" && renderDost()}
           {page === "live-communication" && renderLiveCommunication()}
