@@ -377,6 +377,8 @@ function App() {
   };
 
   const stopSignCapture = () => {
+    recordLandmarksRef.current = false;
+    setRecordLandmarks(false);
     if (frameRequest.current !== null) cancelAnimationFrame(frameRequest.current);
     frameRequest.current = null;
     handLandmarker.current?.close(); handLandmarker.current = null;
