@@ -4,6 +4,8 @@ from io import BytesIO
 from typing import Literal
 
 import fitz
+import pytesseract
+from PIL import Image
 from pptx import Presentation
 from pptx.enum.shapes import PP_PLACEHOLDER
 
@@ -45,7 +47,17 @@ def parse_pdf(contents: bytes) -> tuple[list[dict[str, str]], list[str]]:
                 is_heading = len(text) <= 140 and (average_size >= 17 or (bold and len(text) <= 90))
                 blocks.append(_block("heading" if is_heading else "paragraph", text, f"Page {page_number}"))
             if not page_has_text:
-                warnings.append(f"Page {page_number} contains no selectable text. Scanned-page OCR is not included yet.")
+                try:
+                    pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+                    image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+                    text = pytesseract.image_to_string(image, lang="eng+hin", timeout=20).strip()
+                    if text:
+                        blocks.append(_block("paragraph", text, f"Page {page_number} · OCR"))
+                        warnings.append(f"Page {page_number} was read with local OCR. Review the extracted text for recognition errors.")
+                    else:
+                        warnings.append(f"Page {page_number} contains no selectable text and local OCR found no text.")
+                except Exception:
+                    warnings.append(f"Page {page_number} contains no selectable text. Install Tesseract OCR with English and Hindi language data to enable local OCR.")
     if not blocks:
         warnings.append("No readable text was extracted from this PDF.")
     return blocks, warnings

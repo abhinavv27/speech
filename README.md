@@ -32,7 +32,7 @@ Start the service in a separate PowerShell window with `.\run-backend.ps1`. The 
 ## Phase 4 — Dost and accessible documents (complete)
 
 - Dost supports Teacher/Friend modes, English/Hindi/Hinglish, and child/teen/adult answer styles. Gemini requests go through the local backend; chat is not stored by the API request.
-- PDF/PPTX text and basic structure are extracted locally (25 MB upload limit, 200 PDF pages, 500 slides). Scanned PDF OCR is not included.
+- PDF/PPTX text and basic structure are extracted locally (25 MB upload limit, 200 PDF pages, 500 slides). Scanned PDFs use optional local Tesseract OCR when installed with English and Hindi language data; OCR output is marked for review.
 - AI document simplification is a separate user action. It sends at most 20,000 characters to Google Gemini; the original file is unchanged.
 - Copy `.env.example` to `.env`, add your own Google AI Studio key, and restart `run-backend.ps1` to enable Gemini. `.env` is git-ignored. Never commit API keys.
 - Browser speech synthesis can read the extracted or simplified document aloud.
@@ -48,7 +48,7 @@ Start with `Copy-Item .env.example .env`, then edit `.env` locally. The backend 
 
 ## Current limits
 
-The phrase matcher covers four demo phrases. Browser speech recognition availability depends on browser support and may use a browser-managed speech service; choose local system audio for local Faster-Whisper transcription. The 3D figure is a neutral pose, not a signing avatar. No ISL sign clips are shipped until review and licensing are in place. Scanned PDF OCR is not included. Dost uses a user-provided Gemini API key and may produce incorrect answers. Aster is not an interpreter and is not a substitute for one.
+The interpreter currently recognizes four demo phrases and displays illustrative tokens; this is not ISL translation. Browser speech recognition availability depends on browser support and may use a browser-managed speech service; choose local system audio for local Faster-Whisper transcription. The 3D figure is a neutral pose, not a signing avatar. No ISL sign clips are shipped until review and licensing are in place. Local scanned-PDF OCR requires a separate Tesseract installation with English and Hindi language data. Dost uses a user-provided Gemini API key and may produce incorrect answers. Aster is an early accessibility prototype, not a qualified interpreter service.
 
 ## Run locally
 
