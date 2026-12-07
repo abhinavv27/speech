@@ -16,3 +16,13 @@ Use `samples.template.csv` to register metadata only. Store video in a controlle
 - A model score does not establish translation quality. Deaf ISL signers must review comprehension and failure cases.
 
 No recognition badge should be displayed until this protocol has been run on a consented dataset and externally reviewed.
+
+## Experimental LSTM baseline
+
+The Sign input page exports consent-confirmed sequences with signer pseudonym and region. Install optional research packages with pip install -r tools/speech_eval/requirements-isl.txt, then run:
+
+`powershell
+.\.venv\Scripts\python.exe tools\speech_eval\train_sign_model.py .\private-eval\landmarks --output .\private-eval\isl-sequence-model.pt
+`
+
+The trainer holds out whole signers, refuses samples without explicit consent metadata, requires each class to appear in both partitions, and reports top-1, coverage, abstention-conditioned accuracy, and confusion matrix. Its small-data model is experimental and is not loaded by the live application. Do not treat its score as an ISL quality claim. Independent Deaf ISL signer comprehension review remains required.
