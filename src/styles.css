@@ -148,3 +148,9 @@ body{background:#faf6f0;color:#2b2d42}.sidebar{background:rgba(255,255,255,.94);
 @keyframes dost-wave{to{transform:rotate(-10deg)}}
 @media(max-width:900px){.dost-companion{height:405px;max-width:600px;width:100%;margin:0 auto}.dost-companion-glow{height:280px}.dost-robot-art{height:295px;width:min(100%,290px)}.dost-greeting{right:4%;bottom:48px}.dost-shortcuts{bottom:0}}
 @media(max-width:560px){.dost-companion{height:365px}.dost-companion-glow{height:230px;width:95%}.dost-robot-art{width:245px;height:260px}.dost-greeting{right:0;bottom:54px;padding:9px 12px;font-size:10px}.dost-shortcuts{gap:7px}.dost-shortcuts button{min-height:38px;padding:0 11px;font-size:10px}}
+.dost-robot-canvas{position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:1!important;background:transparent!important;pointer-events:none}
+.dost-robot-canvas canvas{display:block;width:100%!important;height:100%!important}
+.dost-model-loading{position:relative;z-index:1;color:#718075;font-size:11px}
+.dost-mini-orb .dost-robot-art{display:none}
+.floating-dost .dost-robot-art{display:none}
+@media(prefers-reduced-motion:reduce){.dost-bot-body,.dost-robot-art{animation:none!important}}

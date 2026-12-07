@@ -1,8 +1,9 @@
-﻿import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+﻿import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { DEMO_PHRASES, getPlayableClip } from "./content/isl/demoPhrases";
 import type { DemoPhrase } from "./content/isl/types";
 
 const AvatarScene = lazy(() => import("./components/AvatarScene"));
+const DostModel = lazy(() => import("./components/DostModel"));
 import {
   Accessibility, AudioLines, BookOpen, Camera, ChevronDown, CircleHelp,
   FileText, Home, Languages, Library, Mic, MicOff, MoreHorizontal, Pause,
@@ -43,53 +44,6 @@ const phrases = DEMO_PHRASES;
 const brailleMap: Record<string, string> = { a:"â ",b:"â ƒ",c:"â ‰",d:"â ™",e:"â ‘",f:"â ‹",g:"â ›",h:"â “",i:"â Š",j:"â š",k:"â …",l:"â ‡",m:"â ",n:"â ",o:"â •",p:"â ",q:"â Ÿ",r:"â —",s:"â Ž",t:"â ž",u:"â ¥",v:"â §",w:"â º",x:"â ­",y:"â ½",z:"â µ"," ":" ",".":"â ²",",":"â ‚","?":"â ¦","!":"â –","'":"â „","-":"â ¤" };
 function toBraille(text: string) { return [...text.toLowerCase()].map((character) => brailleMap[character] ?? character).join(""); }
 
-function DostRobot() {
-  const uid = useId().replace(/:/g, "");
-  return (
-    <svg className="dost-robot-art" viewBox="0 0 360 390" role="img" aria-label="Dost, a friendly robot companion waving hello">
-      <defs>
-        <linearGradient id={`dost-${uid}-shell`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ffffff"/><stop offset=".55" stopColor="#f4f6f6"/><stop offset="1" stopColor="#c5cdd1"/></linearGradient>
-        <linearGradient id={`dost-${uid}-metal`} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#abb5ba"/><stop offset=".35" stopColor="#ffffff"/><stop offset=".72" stopColor="#e4e8e9"/><stop offset="1" stopColor="#aab3b8"/></linearGradient>
-        <linearGradient id={`dost-${uid}-visor`} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#1c1b22"/><stop offset="1" stopColor="#08090d"/></linearGradient>
-        <linearGradient id={`dost-${uid}-torso`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ffffff"/><stop offset=".62" stopColor="#eef1f1"/><stop offset="1" stopColor="#cbd2d3"/></linearGradient>
-        <filter id={`dost-${uid}-blur`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
-      </defs>
-      <ellipse cx="185" cy="365" rx="84" ry="12" fill="#72606b" opacity=".14" filter={`url(#dost-${uid}-blur)`}/>
-      <g className="dost-bot-body" strokeLinejoin="round" strokeLinecap="round">
-        {/* legs */}
-        <path d="M158 308l-3 37q-1 10 8 11h11q8-1 9-9l4-36m29-1 6 37q1 9 10 7l9-2q8-2 6-10l-8-35" fill={`url(#dost-${uid}-metal)`} stroke="#b7c0c4" strokeWidth="3"/>
-        <path d="M157 348q-8 1-6 9l3 8q2 6 9 5l11-2q7-1 7-7l-1-9q-1-7-8-6zM229 345q-7 1-5 8l3 11q2 7 9 5l10-3q7-2 5-8l-3-10q-2-7-9-5z" fill="#ee9fcf" stroke="#d58fbd" strokeWidth="2"/>
-        {/* arms behind the body */}
-        <path className="dost-wave-arm" d="M137 238q-12-7-23-20l-13-19" fill="none" stroke="#24272b" strokeWidth="25"/>
-        <path className="dost-wave-arm" d="M137 238q-12-7-23-20l-13-19" fill="none" stroke={`url(#dost-${uid}-metal)`} strokeWidth="17"/>
-        <circle cx="101" cy="199" r="13" fill="#25292d"/><circle cx="101" cy="199" r="8" fill={`url(#dost-${uid}-metal)`}/>
-        <path d="M248 239q13 14 22 30l23 31" fill="none" stroke="#24272b" strokeWidth="24"/>
-        <path d="M248 239q13 14 22 30l23 31" fill="none" stroke={`url(#dost-${uid}-metal)`} strokeWidth="16"/>
-        <path d="M284 294q-5 2-3 9l4 16q2 7 9 5l12-4q7-2 5-9l-4-12q-2-6-8-4l-10 3z" fill={`url(#dost-${uid}-metal)`} stroke="#282c30" strokeWidth="2.5"/>
-        <path d="M291 317l5 6m4-9 5 6" fill="none" stroke="#62696d" strokeWidth="2"/>
-        <circle cx="270" cy="269" r="12" fill="#25292d"/><circle cx="270" cy="269" r="7" fill={`url(#dost-${uid}-metal)`}/>
-        {/* smooth torso */}
-        <path d="M143 226q34-20 77-10 38 8 45 40l-8 58q-4 31-35 39-38 9-72-4-29-11-28-42l2-48q1-22 19-33z" fill={`url(#dost-${uid}-torso)`} stroke="#c5cdd0" strokeWidth="3"/>
-        <path d="M151 236q18-10 38-9" fill="none" stroke="#ffffff" strokeWidth="8" opacity=".9"/>
-        <rect x="151" y="246" width="39" height="42" rx="12" fill="#75e1ee"/>
-        <text x="170.5" y="273" textAnchor="middle" fontSize="17" fontWeight="700" fill="#ffffff" fontFamily="Arial,sans-serif">D</text>
-        {/* raised open hand, with a continuous forearm and soft glove silhouette */}
-        <path className="dost-wave-hand" d="M96 196q-10-1-14-9l-5-12q-2-7 3-9 5-1 7 5l3 7-1-21q0-7 5-7 6 0 6 7l1 18 5-16q2-6 7-4 5 2 3 8l-5 17 9-11q4-5 8-1 4 4 0 9l-12 17q-7 10-19 2z" fill={`url(#dost-${uid}-metal)`} stroke="#24272b" strokeWidth="3"/>
-        {/* short neck and rounded helmet */}
-        <path d="M160 206l-5-18m57 17 4-18" stroke="#25292d" strokeWidth="14"/>
-        <path d="M147 82q7-34 44-40l56 1q42 7 48 47l-2 56q-4 34-36 44-38 12-80 1-32-9-34-44z" fill={`url(#dost-${uid}-shell)`} stroke="#c4cdd1" strokeWidth="3"/>
-        <path d="M157 101q3-22 27-28l65-1q28 4 32 27l-1 31q-3 19-24 24-40 9-77 0-21-5-22-23z" fill={`url(#dost-${uid}-visor)`}/>
-        <path d="M164 89q10-25 39-29" fill="none" stroke="#ffffff" strokeWidth="7" opacity=".9"/>
-        {/* simple pixel expression */}
-        <path d="M184 111h8v13h-8zm36 20h8v8h-8zm23-17h8v13h-8z" fill="#f052c7"/>
-        <path d="M188 140q17 11 34 0" fill="none" stroke="#f052c7" strokeWidth="5"/>
-        <ellipse cx="143" cy="116" rx="13" ry="22" fill={`url(#dost-${uid}-shell)`} stroke="#c4cdd1" strokeWidth="3"/>
-        <ellipse cx="298" cy="116" rx="13" ry="22" fill={`url(#dost-${uid}-shell)`} stroke="#c4cdd1" strokeWidth="3"/>
-        <rect x="183" y="186" width="49" height="12" rx="6" fill="#45494c"/>
-      </g>
-    </svg>
-  );
-}
 
 const navItems: { id: Page; label: string; icon: typeof Home }[] = [
   { id: "overview", label: "Overview", icon: Home },
@@ -574,7 +528,7 @@ function App() {
 
   const renderDost = () => (
     <section className="surface feature-workspace">
-      <div className="feature-heading"><div><p className="eyebrow">YOUR LEARNING COMPANION</p><h2>Meet Dost</h2><p>Choose how you want help today. Teacher mode offers structured explanations; Friend mode is casual and encouraging.</p></div><div className="dost-orb dost-mini-orb"><DostRobot/></div></div>
+      <div className="feature-heading"><div><p className="eyebrow">YOUR LEARNING COMPANION</p><h2>Meet Dost</h2><p>Choose how you want help today. Teacher mode offers structured explanations; Friend mode is casual and encouraging.</p></div><div className="dost-orb"><Sparkles size={25}/></div></div>
       <div className="mode-switch" role="group" aria-label="Dost conversation mode"><button className={dostMode === "teacher" ? "selected" : ""} onClick={() => setDostMode("teacher")}><BookOpen size={16} />Teacher</button><button className={dostMode === "friend" ? "selected" : ""} onClick={() => setDostMode("friend")}><Sparkles size={16} />Friend</button></div>
       <div className="session-selectors"><label className="select-control"><span>Language</span><select value={dostLanguage} onChange={(event) => setDostLanguage(event.target.value as typeof dostLanguage)}><option value="en">English</option><option value="hi">Hindi</option><option value="hinglish">Hinglish</option></select></label><label className="select-control"><span>Answer style</span><select value={ageBand} onChange={(event) => setAgeBand(event.target.value as typeof ageBand)}><option value="child">Child</option><option value="teen">Teen</option><option value="adult">Adult</option></select></label></div>
       <div className="chat-empty" aria-live="polite">{dostMessages.length ? dostMessages.map((message, index) => <p key={index}><strong>{message.role === "user" ? "You" : "Dost"}:</strong> {message.content}</p>) : <><div className="dost-avatar"><Sparkles size={19} /></div><h3>{dostMode === "teacher" ? "What would you like to learn?" : "Whatâ€™s on your mind?"}</h3><p>{dostMode === "teacher" ? "Ask about a topic and Dost will explain it step by step." : "Start a conversation at your own pace."}</p></>}{dostBusy && <p role="status">Dost is thinkingâ€¦</p>}</div>
@@ -679,7 +633,7 @@ function App() {
         </div>
         <div className="landing-art dost-companion" aria-label="Dost AI companion">
           <div className="dost-companion-glow"/>
-          <DostRobot/>
+          <Suspense fallback={<div className="dost-model-loading" role="status">Loading Dost model...</div>}><DostModel/></Suspense>
           <div className="dost-greeting">Hi! I'm Dost, your AI companion</div>
           <div className="dost-shortcuts">
             <button onClick={() => setPage("sign-to-speech")} title="Open camera hand-landmark preview; ISL sign recognition is not available yet"><Camera size={16}/>ISL Camera</button>
@@ -738,7 +692,7 @@ function App() {
           <footer className="page-footer"><span>ASTER <i>Â·</i> EARLY ACCESS</span><span>Built for more accessible conversations.</span></footer>
         </div>
       </main>
-      <button className="floating-dost" onClick={() => setPage("dost")} aria-label="Open Dost learning companion"><DostRobot/></button>
+      <button className="floating-dost" onClick={() => setPage("dost")} aria-label="Open Dost learning companion"><Sparkles size={21}/><span>Dost</span></button>
       <div className={`toast ${toast ? "visible" : ""}`} role="status" aria-live="polite">{toast}</div>
     </div>
   );
