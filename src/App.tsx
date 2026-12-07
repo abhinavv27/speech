@@ -411,7 +411,8 @@ function App() {
   };
 
   const renderInterpreter = () => {
-    const hasApprovedClip = phrase?.gloss.some((word) => Boolean(getPlayableClip(word))) ?? false;
+    const approvedClip = phrase?.gloss.map((word) => getPlayableClip(word)).find(Boolean);
+    const hasApprovedClip = Boolean(approvedClip);
     return (
     <div className="work-grid">
       <section className="surface translation-card" aria-labelledby="translation-title">
@@ -431,10 +432,9 @@ function App() {
 
       <section className="surface preview-card" aria-labelledby="preview-title">
         <div className="card-top"><div><p className="eyebrow">3D AVATAR STAGE</p><h2 id="preview-title">Signing preview</h2></div><button className="icon-button" aria-label="Avatar settings" onClick={() => notify("The neutral avatar is a placeholder. Reviewed signing clips are not in the catalog yet.")}><Settings2 size={17} /></button></div>
-        <div className="avatar-stage" aria-label="Neutral 3D avatar placeholder. It does not perform sign language.">
-          <div className="orbit orbit-a" /><div className="orbit orbit-b" />
-          <Suspense fallback={<div className="avatar-load" role="status">Preparing the 3D previewâ€¦</div>}><AvatarScene /></Suspense>
-          <p className="avatar-caption">{phrase ? `Text example Â· ${phrase.gloss.join(" Â· ")}` : "Neutral pose Â· no sign clip loaded"}</p>
+        <div className="avatar-stage" aria-label={approvedClip ? `Reviewed ISL clip: ${approvedClip.meaning}` : "Neutral 3D avatar placeholder; no sign is performed."}>
+          {approvedClip && /\.(mp4|webm)$/i.test(approvedClip.animationAsset) ? <video className="reviewed-sign-video" controls playsInline preload="metadata" aria-label={`Reviewed ISL sign: ${approvedClip.meaning}`} src={approvedClip.animationAsset}><track kind="captions" srcLang="en" label="English description" src={`/assets/isl/${approvedClip.id}.vtt`} /></video> : <><div className="orbit orbit-a" /><div className="orbit orbit-b" /><Suspense fallback={<div className="avatar-load" role="status">Preparing the 3D preview?</div>}><AvatarScene /></Suspense></>}
+          <p className="avatar-caption">{approvedClip ? `${approvedClip.meaning} ? ${approvedClip.dialect}` : phrase ? `Illustrative text only ? ${phrase.gloss.join(" ? ")}` : "Neutral pose ? no reviewed sign clip loaded"}</p>
           <div className="preview-controls"><span className="clip-status"><i />{hasApprovedClip ? "Clip record ready" : "No reviewed clips"}</span></div>
         </div>
         <div className="avatar-details"><div className="person-badge">A</div><div><strong>Aster 3D guide</strong><span>Neutral pose Â· illustrative model</span></div><span className="ready-badge"><i />{hasApprovedClip ? "Review passed" : "Review pending"}</span></div>

@@ -16,9 +16,10 @@ export function isPlaybackApproved(clip: SignClip) {
   const signerApproved = reviewers.some((reviewer) => reviewer.role === "deaf_isl_signer" && reviewer.decision === "approve");
   const interpreterApproved = reviewers.some((reviewer) => reviewer.role === "isl_interpreter" && reviewer.decision === "approve");
   const validDigest = /^[a-f0-9]{64}$/i.test(clip.assetSha256);
-  const permittedAssetPath = /^\/assets\/isl\/[a-z0-9/_-]+\.(glb|vrm)$/i.test(clip.animationAsset);
+  const permittedAssetPath = /^\/assets\/isl\/[a-z0-9/_-]+\.(glb|vrm|mp4|webm)$/i.test(clip.animationAsset);
+  const isVideo = /\.(mp4|webm)$/i.test(clip.animationAsset);
   const keyframesValid = clip.durationMs > 0
-    && clip.keyframes.length > 0
+    && (isVideo || clip.keyframes.length > 0)
     && clip.keyframes.every((frame) => frame.atMs >= 0 && frame.atMs <= clip.durationMs
       && frame.poses.every((pose) => pose.bone.length > 0 && pose.rotation.every(Number.isFinite)));
   return clip.review.status === "approved"

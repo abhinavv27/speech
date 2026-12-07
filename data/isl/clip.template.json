@@ -1,0 +1,20 @@
+﻿{
+  "id": "phrase-id",
+  "gloss": "ISL_GLOSS",
+  "dialect": "ISL region or variant",
+  "meaning": "Intended meaning and context",
+  "animationAsset": "/assets/isl/phrase-id.mp4",
+  "assetSha256": "replace-with-64-character-sha256",
+  "source": { "creator": "pseudonymous contributor", "url": "", "capturedWithConsent": true },
+  "license": { "name": "license name", "url": "https://example.org/license", "redistributionAllowed": true },
+  "durationMs": 3000,
+  "keyframes": [],
+  "nonManualMarkers": { "facial": "reviewed description" },
+  "review": {
+    "status": "in_review",
+    "reviewers": [
+      { "id": "reviewer-pseudonym-1", "role": "deaf_isl_signer", "reviewedAt": "YYYY-MM-DD", "decision": "approve" },
+      { "id": "reviewer-pseudonym-2", "role": "isl_interpreter", "reviewedAt": "YYYY-MM-DD", "decision": "approve" }
+    ]
+  }
+}

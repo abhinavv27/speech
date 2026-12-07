@@ -24,3 +24,7 @@ Every sign clip must include:
 5. Evaluate comprehension with signers who did not create the clip before including it in a release.
 
 No sign clip or training dataset should be added without consent and a compatible license. Aster's procedural 3D figure is a stage placeholder; it is not a validated signer or interpreter.
+
+## Reviewed video clip playback
+
+The clip schema accepts MP4/WebM alongside future avatar assets. Approved video clips can play with native controls in the interpreter stage. The same approval gate checks consent, redistribution, SHA-256, source attribution, and both required reviewer decisions. Add a matching WebVTT file at /assets/isl/<clip-id>.vtt for captions and a licensed video under public/assets/isl/. The catalog remains empty until a real contributor supplies reviewed assets. data/isl/clip.template.json is a metadata starter, not a valid approval record until replaced and independently verified.
