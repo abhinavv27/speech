@@ -28,3 +28,7 @@ No sign clip or training dataset should be added without consent and a compatibl
 ## Reviewed video clip playback
 
 The clip schema accepts MP4/WebM alongside future avatar assets. Approved video clips can play with native controls in the interpreter stage. The same approval gate checks consent, redistribution, SHA-256, source attribution, and both required reviewer decisions. Add a matching WebVTT file at /assets/isl/<clip-id>.vtt for captions and a licensed video under public/assets/isl/. The catalog remains empty until a real contributor supplies reviewed assets. data/isl/clip.template.json is a metadata starter, not a valid approval record until replaced and independently verified.
+
+## Local landmark research capture
+
+The Sign input page can export labeled coordinate sequences after an explicit consent confirmation. It samples hand landmarks at up to 10 frames/second in browser memory; it does not save or upload camera frames. Exports contain the label and normalized coordinates only. Treat research exports as sensitive, store them access-restricted, separate signer identity, and follow the consent and deletion protocol. This workflow collects data but does not classify ISL.

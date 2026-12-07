@@ -77,6 +77,9 @@ function App() {
   const [signCapture, setSignCapture] = useState(false);
   const [signText, setSignText] = useState("");
   const [signStatus, setSignStatus] = useState("Camera is off");
+  const [landmarkConsent, setLandmarkConsent] = useState(false);
+  const [recordLandmarks, setRecordLandmarks] = useState(false);
+  const [landmarkSampleCount, setLandmarkSampleCount] = useState(0);
   const [isReading, setIsReading] = useState(false);
   const [dictation, setDictation] = useState("");
   const recognitionRef = useRef<Recognition | null>(null);
@@ -89,6 +92,9 @@ function App() {
   const handLandmarker = useRef<import("@mediapipe/tasks-vision").HandLandmarker | null>(null);
   const frameRequest = useRef<number | null>(null);
   const stablePrediction = useRef<{ value: string; frames: number }>({ value: "", frames: 0 });
+  const recordLandmarksRef = useRef(false);
+  const landmarkSamplesRef = useRef<Array<{ timeMs: number; hands: number[][][] }>>([]);
+  const lastLandmarkSampleAt = useRef(0);
   const activeCaptureRef = useRef<"browser" | "dictation" | "system" | null>(null);
 
   const notify = (message: string) => {
@@ -394,7 +400,9 @@ function App() {
         if (!video || !canvas || !tracker || video.readyState < 2) { frameRequest.current = requestAnimationFrame(draw); return; }
         const ctx = canvas.getContext("2d"); if (!ctx) return;
         canvas.width = video.videoWidth; canvas.height = video.videoHeight; ctx.clearRect(0, 0, canvas.width, canvas.height);
-        const result = tracker.detectForVideo(video, performance.now());
+        const frameTime = performance.now();
+        const result = tracker.detectForVideo(video, frameTime);
+        if (recordLandmarksRef.current && frameTime - lastLandmarkSampleAt.current >= 100) { landmarkSamplesRef.current.push({ timeMs: Math.round(frameTime), hands: result.landmarks.map((hand) => hand.map((point) => [point.x, point.y, point.z])) }); lastLandmarkSampleAt.current = frameTime; setLandmarkSampleCount(landmarkSamplesRef.current.length); }
         for (const landmarks of result.landmarks) {
           ctx.fillStyle = "#7b5be6"; ctx.strokeStyle = "#d4c9ff"; ctx.lineWidth = 3;
           for (const point of landmarks) { ctx.beginPath(); ctx.arc(point.x * canvas.width, point.y * canvas.height, 4, 0, Math.PI * 2); ctx.fill(); }
@@ -472,6 +480,7 @@ function App() {
       <div className="disclosure"><span className="info-symbol">i</span><p>Camera frames stay in this browser session. Hand landmark tracking loads its model and runtime from public CDNs. No classifier or validated sign dataset is included, so predictions and automatic speech are disabled.</p></div>
       <div className="avatar-stage sign-camera-stage"><video ref={signVideo} muted playsInline aria-label="Local hand camera preview"/><canvas ref={signCanvas} aria-hidden="true"/><p className="avatar-caption" role="status">{signStatus}</p></div>
       <div className="session-tools"><button className={`primary-button ${signCapture ? "recording" : ""}`} onClick={() => signCapture ? stopSignCapture() : void startSignCapture()} aria-pressed={signCapture}>{signCapture ? <MicOff size={15}/> : <Mic size={15}/>} {signCapture ? "Stop camera" : "Start camera preview"}</button><button className="secondary-button" onClick={() => { setSignText(""); setSignStatus(signCapture ? "Tracking hands locally Â· no sign classifier loaded" : "Camera is off"); }}>Clear text</button></div>
+      <div className="landmark-capture"><label><input type="checkbox" checked={landmarkConsent} onChange={(event) => setLandmarkConsent(event.target.checked)} /> I have informed consent to collect this sign sample for research.</label><p>With camera running, enter a label below and collect a short sequence. Only normalized hand landmarks are held in memory; frames are not saved or uploaded.</p><div className="session-tools"><button className="secondary-button" disabled={!landmarkConsent || !signCapture || !signText.trim()} aria-pressed={recordLandmarks} onClick={() => { const next = !recordLandmarks; recordLandmarksRef.current = next; setRecordLandmarks(next); if (next) { landmarkSamplesRef.current = []; setLandmarkSampleCount(0); lastLandmarkSampleAt.current = 0; } }}>{recordLandmarks ? "Stop sample capture" : "Record labeled landmarks"}</button><span role="status">{landmarkSampleCount} frames</span><button className="secondary-button" disabled={recordLandmarks || !landmarkSampleCount} onClick={() => { const payload = { schema: "aster-landmark-sequence-v1", label: signText.trim(), consent_confirmed: landmarkConsent, frames: landmarkSamplesRef.current }; const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: "application/json" })); const link = document.createElement("a"); link.href = url; link.download = `isl-landmarks-${Date.now()}.json`; link.click(); URL.revokeObjectURL(url); }}>Export sample JSON</button></div></div>
       <label htmlFor="sign-output">Editable recognized text (manual entry only)</label><textarea id="sign-output" className="dictation-area" value={signText} onChange={(event) => setSignText(event.target.value)} placeholder="Until reviewed ISL training data and an evaluated classifier are available, type the message here." />
       <div className="dictation-actions"><span className="status-line"><i/>{signCapture ? "Landmarks drawn locally" : "Camera stopped"}</span><button className="secondary-button" disabled={!signText.trim()} onClick={() => { const utterance = new SpeechSynthesisUtterance(signText); window.speechSynthesis.speak(utterance); }}>Speak typed text</button></div>
       <p className="fine-print">For virtual microphone routing, install and select a virtual audio cable as the meeting microphone. This browser preview does not inject audio into Meet, Zoom, or Teams.</p>
