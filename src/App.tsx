@@ -170,7 +170,8 @@ function App() {
         socket.onerror = () => { window.clearTimeout(timeout); reject(new Error("Could not connect to the local speech service.")); };
       });
       socket.onmessage = (event) => {
-        const message = JSON.parse(String(event.data)) as { type: string; status?: string; message?: string; text?: string; hint?: string; token_probability_estimate?: number; detected_language?: string; review_recommended?: boolean };
+        const message = JSON.parse(String(event.data)) as { type: string; active?: boolean; transcript?: string; status?: string; message?: string; text?: string; hint?: string; token_probability_estimate?: number; detected_language?: string; review_recommended?: boolean };
+        if (message.type === "session" && message.transcript) { setTranscript(message.transcript); setFinalTranscript(message.transcript); return; }
         if (message.type === "status") {
           setStatus(message.message ?? message.status ?? "System audio active");
           if (message.status === "stopped") {
@@ -191,6 +192,20 @@ function App() {
           notify(`${message.message ?? "Local transcription failed."}${message.hint ? ` ${message.hint}` : ""}`);
           socket.close();
         }
+      };
+      socket.onclose = () => {
+        if (activeCaptureRef.current !== "system") return;
+        setStatus("Connection lost ? reconnecting to local transcription?");
+        window.setTimeout(() => {
+          if (activeCaptureRef.current !== "system") return;
+          try {
+            const retry = new WebSocket("ws://127.0.0.1:8765/ws/session");
+            socketRef.current = retry;
+            retry.onmessage = socket.onmessage;
+            retry.onclose = socket.onclose;
+            retry.onerror = () => retry.close();
+          } catch { setStatus("Reconnect failed ? stop and restart transcription"); }
+        }, 1200);
       };
       const response = await fetch("http://127.0.0.1:8765/api/session/start", {
         method: "POST",

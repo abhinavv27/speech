@@ -85,3 +85,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). All contributions are subject to the [Co
 ## License
 
 This project is offered under the MIT License. See [LICENSE](LICENSE).
+
+See [the speech evaluation guide](tools/speech_eval/README.md) for the consent-gated per-language WER and latency benchmark. Its empty manifest template is not a dataset; do not claim performance until representative recordings have been evaluated.

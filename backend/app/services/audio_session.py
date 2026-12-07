@@ -34,7 +34,7 @@ class AudioSessionManager:
     async def connect(self, websocket: WebSocket) -> None:
         await websocket.accept()
         self._clients.add(websocket)
-        await websocket.send_json({"type": "session", "active": self.active})
+        await websocket.send_json({"type": "session", "active": self.active, "transcript": self._transcript})
 
     def disconnect(self, websocket: WebSocket) -> None:
         self._clients.discard(websocket)
