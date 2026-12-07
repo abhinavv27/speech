@@ -4,7 +4,7 @@ import type { DemoPhrase } from "./content/isl/types";
 
 const AvatarScene = lazy(() => import("./components/AvatarScene"));
 import {
-  Accessibility, AudioLines, BookOpen, ChevronDown, CircleHelp,
+  Accessibility, AudioLines, BookOpen, Camera, ChevronDown, CircleHelp,
   FileText, Home, Languages, Library, Mic, MicOff, MoreHorizontal, Pause,
   Play, RotateCcw, Send, Settings2, Sparkles, Volume2, VolumeX,
 } from "lucide-react";
@@ -42,6 +42,46 @@ const avatarStates: { id: AvatarPreviewState; label: string; description: string
 const phrases = DEMO_PHRASES;
 const brailleMap: Record<string, string> = { a:"â ",b:"â ƒ",c:"â ‰",d:"â ™",e:"â ‘",f:"â ‹",g:"â ›",h:"â “",i:"â Š",j:"â š",k:"â …",l:"â ‡",m:"â ",n:"â ",o:"â •",p:"â ",q:"â Ÿ",r:"â —",s:"â Ž",t:"â ž",u:"â ¥",v:"â §",w:"â º",x:"â ­",y:"â ½",z:"â µ"," ":" ",".":"â ²",",":"â ‚","?":"â ¦","!":"â –","'":"â „","-":"â ¤" };
 function toBraille(text: string) { return [...text.toLowerCase()].map((character) => brailleMap[character] ?? character).join(""); }
+
+function DostRobot() {
+  return (
+    <svg className="dost-robot-art" viewBox="0 0 360 390" role="img" aria-label="Dost, a friendly robot companion waving hello">
+      <defs>
+        <linearGradient id="dost-shell" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff"/><stop offset=".56" stopColor="#f8f8f6"/><stop offset="1" stopColor="#cbd1d4"/></linearGradient>
+        <linearGradient id="dost-metal" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#aeb5bb"/><stop offset=".36" stopColor="#fff"/><stop offset=".73" stopColor="#e7e8e8"/><stop offset="1" stopColor="#aeb5bb"/></linearGradient>
+        <linearGradient id="dost-screen" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#16141b"/><stop offset="1" stopColor="#050509"/></linearGradient>
+        <linearGradient id="dost-body" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff"/><stop offset=".6" stopColor="#edf0ee"/><stop offset="1" stopColor="#c9d0d1"/></linearGradient>
+        <filter id="dost-shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>
+      </defs>
+      <ellipse cx="183" cy="365" rx="102" ry="14" fill="#9c777d" opacity=".16" filter="url(#dost-shadow)"/>
+      <g className="dost-bot-body">
+        <path d="M154 313l-1 32q-1 13 12 14l10 1q10 0 11-12l2-31m35-4 5 31q2 12 14 10l9-2q10-2 7-14l-8-31" fill="url(#dost-metal)" stroke="#aeb5b7" strokeWidth="3"/>
+        <path d="M160 348q-8 2-7 10l4 11q2 6 9 5l12-2q7-1 7-8l-1-11q-1-7-8-6zM229 342q-7 2-5 9l4 13q2 7 9 5l12-3q7-2 5-9l-4-12q-2-7-9-5z" fill="#f1a6d2"/>
+        <path d="M143 226q37-19 79-6 32 10 39 39l-8 55q-5 30-35 36-37 8-69-4-27-10-27-40l1-48q0-23 20-32z" fill="url(#dost-body)" stroke="#cbd1d2" strokeWidth="3"/>
+        <path d="M146 234q20-11 43-9" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" opacity=".9"/>
+        <rect x="151" y="246" width="39" height="42" rx="12" fill="#77e8f2" opacity=".9"/>
+        <text x="170" y="273" textAnchor="middle" fontSize="18" fontWeight="700" fill="#fff">D</text>
+        <path className="dost-wave-arm" d="M138 238q-17-6-27-19l-13-20" fill="none" stroke="#17191c" strokeWidth="17" strokeLinecap="round"/>
+        <path className="dost-wave-arm" d="M138 238q-17-6-27-19l-13-20" fill="none" stroke="url(#dost-metal)" strokeWidth="12" strokeLinecap="round"/>
+        <circle cx="99" cy="199" r="12" fill="#22252a"/><circle cx="99" cy="199" r="7" fill="#d9dddf"/>
+        <path className="dost-wave-hand" d="M96 195l-15-33m17 33-4-39m5 39 8-35m-10 39 20-27" fill="none" stroke="#24272b" strokeWidth="7" strokeLinecap="round"/>
+        <path d="M250 241l21 28 27 34" fill="none" stroke="#202327" strokeWidth="16" strokeLinecap="round"/>
+        <path d="M250 241l21 28 27 34" fill="none" stroke="url(#dost-metal)" strokeWidth="11" strokeLinecap="round"/>
+        <circle cx="271" cy="269" r="11" fill="#202327"/><circle cx="271" cy="269" r="6" fill="#d9dddf"/>
+        <path d="M293 301l10 10m-10-10 1 15m9-15 10 9m-10-9 2 17" fill="none" stroke="#25282b" strokeWidth="5" strokeLinecap="round"/>
+        <path d="M160 205l-6-20m61 18 3-20" stroke="#272a2e" strokeWidth="13" strokeLinecap="round"/>
+        <path d="M147 78q8-30 44-35l55 1q40 6 47 43l-2 63q-4 32-35 42-38 12-79 1-32-9-34-43z" fill="url(#dost-shell)" stroke="#c4cbcf" strokeWidth="3"/>
+        <path d="M155 99q3-21 27-26l67-1q28 4 32 27l-1 32q-3 18-24 22-42 9-79 0-21-5-22-23z" fill="url(#dost-screen)"/>
+        <path d="M161 88q10-26 42-30" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" opacity=".85"/>
+        <path d="M186 111h8v12h-8zm33 20h8v8h-8zm23-17h8v13h-8z" fill="#f052c7"/>
+        <path d="M188 139q17 13 34 0" fill="none" stroke="#ed59c5" strokeWidth="5" strokeLinecap="round"/>
+        <ellipse cx="143" cy="113" rx="14" ry="24" fill="url(#dost-shell)" stroke="#c4cbcf" strokeWidth="3"/>
+        <ellipse cx="296" cy="113" rx="14" ry="24" fill="url(#dost-shell)" stroke="#c4cbcf" strokeWidth="3"/>
+        <rect x="184" y="181" width="49" height="13" rx="6" fill="#44484b"/>
+      </g>
+    </svg>
+  );
+}
 
 const navItems: { id: Page; label: string; icon: typeof Home }[] = [
   { id: "overview", label: "Overview", icon: Home },
@@ -526,7 +566,7 @@ function App() {
 
   const renderDost = () => (
     <section className="surface feature-workspace">
-      <div className="feature-heading"><div><p className="eyebrow">YOUR LEARNING COMPANION</p><h2>Meet Dost</h2><p>Choose how you want help today. Teacher mode offers structured explanations; Friend mode is casual and encouraging.</p></div><div className="dost-orb"><Sparkles size={25} /></div></div>
+      <div className="feature-heading"><div><p className="eyebrow">YOUR LEARNING COMPANION</p><h2>Meet Dost</h2><p>Choose how you want help today. Teacher mode offers structured explanations; Friend mode is casual and encouraging.</p></div><div className="dost-orb dost-mini-orb"><DostRobot/></div></div>
       <div className="mode-switch" role="group" aria-label="Dost conversation mode"><button className={dostMode === "teacher" ? "selected" : ""} onClick={() => setDostMode("teacher")}><BookOpen size={16} />Teacher</button><button className={dostMode === "friend" ? "selected" : ""} onClick={() => setDostMode("friend")}><Sparkles size={16} />Friend</button></div>
       <div className="session-selectors"><label className="select-control"><span>Language</span><select value={dostLanguage} onChange={(event) => setDostLanguage(event.target.value as typeof dostLanguage)}><option value="en">English</option><option value="hi">Hindi</option><option value="hinglish">Hinglish</option></select></label><label className="select-control"><span>Answer style</span><select value={ageBand} onChange={(event) => setAgeBand(event.target.value as typeof ageBand)}><option value="child">Child</option><option value="teen">Teen</option><option value="adult">Adult</option></select></label></div>
       <div className="chat-empty" aria-live="polite">{dostMessages.length ? dostMessages.map((message, index) => <p key={index}><strong>{message.role === "user" ? "You" : "Dost"}:</strong> {message.content}</p>) : <><div className="dost-avatar"><Sparkles size={19} /></div><h3>{dostMode === "teacher" ? "What would you like to learn?" : "Whatâ€™s on your mind?"}</h3><p>{dostMode === "teacher" ? "Ask about a topic and Dost will explain it step by step." : "Start a conversation at your own pace."}</p></>}{dostBusy && <p role="status">Dost is thinkingâ€¦</p>}</div>
@@ -629,7 +669,15 @@ function App() {
           <div className="landing-actions"><button className="primary-button" onClick={() => setPage("interpreter")}><Languages size={16}/>Explore speech tools</button><button className="secondary-button" onClick={() => setPage("dost")}><Sparkles size={16}/>Meet Dost</button></div>
           <div className="landing-pills"><span>Speech tools</span><span>Accessible reading</span><span>ISL research</span><span>Voice studio</span></div>
         </div>
-        <div className="landing-art" aria-label="Aster accessibility workspace illustration"><div className="landing-sun"/><div className="landing-card card-transcript"><span className="art-icon"><AudioLines size={17}/></span><div><small>VOICE TO TEXT</small><strong>Words, made visible</strong></div></div><div className="landing-orbit"><div className="landing-person"><span className="person-head"/><span className="person-body"/><span className="person-arm arm-left"/><span className="person-arm arm-right"/></div></div><div className="landing-card card-learn"><span className="art-icon sage"><BookOpen size={17}/></span><div><small>LEARN AT YOUR PACE</small><strong>Read ? listen ? learn</strong></div></div></div>
+        <div className="landing-art dost-companion" aria-label="Dost AI companion">
+          <div className="dost-companion-glow"/>
+          <DostRobot/>
+          <div className="dost-greeting">Hi! I'm Dost, your AI companion</div>
+          <div className="dost-shortcuts">
+            <button onClick={() => setPage("sign-to-speech")} title="Open camera hand-landmark preview; ISL sign recognition is not available yet"><Camera size={16}/>ISL Camera</button>
+            <button onClick={() => setPage("live-communication")}><i/>Live Communication</button>
+          </div>
+        </div>
       </section>
 
       <section className="landing-section" id="ways-to-connect" aria-labelledby="ways-title"><div className="landing-section-heading"><span className="landing-kicker">ONE WORKSPACE, MANY WAYS IN</span><h2 id="ways-title">Tools for everyday communication</h2><p>Start with the feature you need. Each card opens a working Aster workspace.</p></div>
@@ -682,7 +730,7 @@ function App() {
           <footer className="page-footer"><span>ASTER <i>Â·</i> EARLY ACCESS</span><span>Built for more accessible conversations.</span></footer>
         </div>
       </main>
-      <button className="floating-dost" onClick={() => setPage("dost")} aria-label="Open Dost learning companion"><Sparkles size={21}/><span>Dost</span></button>
+      <button className="floating-dost" onClick={() => setPage("dost")} aria-label="Open Dost learning companion"><DostRobot/></button>
       <div className={`toast ${toast ? "visible" : ""}`} role="status" aria-live="polite">{toast}</div>
     </div>
   );
