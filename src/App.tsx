@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { DEMO_PHRASES, getPlayableClip } from "./content/isl/demoPhrases";
 import type { DemoPhrase } from "./content/isl/types";
 
@@ -9,7 +9,7 @@ import {
   Send, Settings2, Sparkles, Volume2, VolumeX,
 } from "lucide-react";
 
-type Page = "overview" | "interpreter" | "dost" | "library" | "dictation" | "sign-to-speech";
+type Page = "overview" | "interpreter" | "dost" | "library" | "dictation" | "sign-to-speech" | "live-communication" | "avatar" | "desktop" | "accessibility-settings";
 type RecognitionResult = { isFinal: boolean; 0: { transcript: string } };
 type RecognitionEvent = Event & { resultIndex: number; results: ArrayLike<RecognitionResult> };
 type Recognition = {
@@ -32,14 +32,20 @@ type ChatMessage = { role: "user" | "assistant"; content: string };
 type DocumentBlock = { type: "heading" | "paragraph" | "list_item" | "notice"; text: string; location?: string };
 
 const phrases = DEMO_PHRASES;
+const brailleMap: Record<string, string> = { a:"⠁",b:"⠃",c:"⠉",d:"⠙",e:"⠑",f:"⠋",g:"⠛",h:"⠓",i:"⠊",j:"⠚",k:"⠅",l:"⠇",m:"⠍",n:"⠝",o:"⠕",p:"⠏",q:"⠟",r:"⠗",s:"⠎",t:"⠞",u:"⠥",v:"⠧",w:"⠺",x:"⠭",y:"⠽",z:"⠵"," ":" ",".":"⠲",",":"⠂","?":"⠦","!":"⠖","'":"⠄","-":"⠤" };
+function toBraille(text: string) { return [...text.toLowerCase()].map((character) => brailleMap[character] ?? character).join(""); }
 
 const navItems: { id: Page; label: string; icon: typeof Home }[] = [
   { id: "overview", label: "Overview", icon: Home },
   { id: "interpreter", label: "Live interpreter", icon: Languages },
   { id: "dost", label: "Dost tutor", icon: Sparkles },
+  { id: "live-communication", label: "Live communication", icon: AudioLines },
   { id: "library", label: "Accessible library", icon: Library },
   { id: "dictation", label: "Voice studio", icon: AudioLines },
   { id: "sign-to-speech", label: "Sign input", icon: Accessibility },
+  { id: "avatar", label: "Avatar preview", icon: Accessibility },
+  { id: "desktop", label: "Desktop companion", icon: Settings2 },
+  { id: "accessibility-settings", label: "Accessibility settings", icon: Settings2 },
 ];
 
 function matchPhrase(text: string) {
@@ -74,6 +80,12 @@ function App() {
   const [documentText, setDocumentText] = useState("");
   const [documentBlocks, setDocumentBlocks] = useState<DocumentBlock[]>([]);
   const [documentWarnings, setDocumentWarnings] = useState<string[]>([]);
+  const [readerMode, setReaderMode] = useState<"read" | "listen" | "braille">("read");
+  const [voiceNavigation, setVoiceNavigation] = useState(false);
+  const [dyslexiaFont, setDyslexiaFont] = useState(() => localStorage.getItem("aster-dyslexia-font") === "true");
+  const [reduceMotion, setReduceMotion] = useState(() => localStorage.getItem("aster-reduce-motion") === "true");
+  const [liveDraft, setLiveDraft] = useState("");
+  const [liveQueue, setLiveQueue] = useState<string[]>([]);
   const [simplifying, setSimplifying] = useState(false);
   const [signCapture, setSignCapture] = useState(false);
   const [signText, setSignText] = useState("");
@@ -86,6 +98,7 @@ function App() {
   const [isReading, setIsReading] = useState(false);
   const [dictation, setDictation] = useState("");
   const recognitionRef = useRef<Recognition | null>(null);
+  const voiceNavigationRef = useRef<Recognition | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectAttemptsRef = useRef(0);
   const toastTimer = useRef<number | undefined>(undefined);
@@ -105,6 +118,40 @@ function App() {
     setToast(message);
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(""), 2800);
+  };
+
+  const startVoiceNavigation = () => {
+    if (voiceNavigation) {
+      voiceNavigationRef.current?.stop();
+      setVoiceNavigation(false);
+      return;
+    }
+    const BrowserRecognition = (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition;
+    if (!BrowserRecognition) {
+      notify("Voice navigation is unavailable in this browser. Use the page links instead.");
+      return;
+    }
+    const recognition = new BrowserRecognition();
+    recognition.lang = language;
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.onresult = (event) => {
+      const command = event.results[event.resultIndex]?.[0]?.transcript?.toLocaleLowerCase() ?? "";
+      const destinations: Array<[string[], Page]> = [
+        [["home", "overview"], "overview"], [["speech", "interpreter"], "interpreter"],
+        [["dost", "tutor", "learn"], "dost"], [["library", "document", "reader"], "library"],
+        [["dictation", "voice studio"], "dictation"], [["camera", "sign input"], "sign-to-speech"],
+        [["communication", "message queue"], "live-communication"], [["avatar"], "avatar"],
+        [["desktop"], "desktop"], [["settings", "accessibility"], "accessibility-settings"],
+      ];
+      const destination = destinations.find(([terms]) => terms.some((term) => command.includes(term)));
+      if (destination) { setPage(destination[1]); notify(`Opening ${navItems.find((item) => item.id === destination[1])?.label ?? "page"}.`); }
+      else notify("I did not recognize that page. Try saying ?open library? or ?open camera?.");
+    };
+    recognition.onerror = (event) => { setVoiceNavigation(false); if (event.error === "not-allowed") notify("Allow microphone access to use voice navigation."); else notify(`Voice navigation paused: ${event.error}`); };
+    recognition.onend = () => { setVoiceNavigation(false); voiceNavigationRef.current = null; };
+    try { recognition.start(); voiceNavigationRef.current = recognition; setVoiceNavigation(true); }
+    catch { setVoiceNavigation(false); notify("The microphone could not start. Please try again."); }
   };
 
   const startListening = (target: "interpreter" | "dictation" = "interpreter") => {
@@ -142,7 +189,7 @@ function App() {
           setStatus("Demo phrase matched");
         } else {
           setPhrase(null);
-          setStatus("Transcript ready Â· no phrase match");
+          setStatus("Transcript ready · no phrase match");
         }
       }
     };
@@ -195,7 +242,7 @@ function App() {
           setFinalTranscript(message.text);
           const found = matchPhrase(message.text);
           setPhrase(found ?? null);
-          setStatus(found ? "Demo phrase matched" : "Local transcript updated Â· no phrase match");
+          setStatus(found ? "Demo phrase matched" : "Local transcript updated · no phrase match");
         } else if (message.type === "error") {
           setListening(false);
           activeCaptureRef.current = null;
@@ -399,7 +446,7 @@ function App() {
 
   const startSignCapture = async () => {
     if (!navigator.mediaDevices?.getUserMedia) { notify("Camera access requires localhost or HTTPS in a supported browser."); return; }
-    setSignStatus("Loading local hand trackerâ€¦");
+    setSignStatus("Loading local hand tracker…");
     try {
       const vision = await import("@mediapipe/tasks-vision");
       const files = await vision.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm");
@@ -408,7 +455,7 @@ function App() {
       signStream.current = stream; handLandmarker.current = model;
       if (!signVideo.current) throw new Error("Camera preview is unavailable.");
       signVideo.current.srcObject = stream; await signVideo.current.play();
-      setSignCapture(true); setSignStatus("Tracking hands locally Â· no sign classifier loaded");
+      setSignCapture(true); setSignStatus("Tracking hands locally · no sign classifier loaded");
       const draw = () => {
         const video = signVideo.current; const canvas = signCanvas.current; const tracker = handLandmarker.current;
         if (!video || !canvas || !tracker || video.readyState < 2) { frameRequest.current = requestAnimationFrame(draw); return; }
@@ -440,7 +487,7 @@ function App() {
       <section className="surface translation-card" aria-labelledby="translation-title">
         <div className="card-top"><div><p className="eyebrow"><span className="live-dot" /> LIVE SESSION</p><h2 id="translation-title">Speech to signs</h2></div><button className="icon-button" aria-label="Session settings"><Settings2 size={17} /></button></div>
         <div className="session-tools">
-          <div className="session-selectors"><label className="select-control"><span className="sr-only">Audio source</span><select value={audioSource} onChange={(event) => setAudioSource(event.target.value as "browser" | "system")}><option value="browser">Browser microphone</option><option value="system">System audio Â· local</option></select><ChevronDown size={13} /></label>{audioSource === "system" && audioDevices.length > 0 && <label className="select-control device-picker"><span className="sr-only">Playback device</span><select value={deviceId} onChange={(event) => setDeviceId(event.target.value)}>{audioDevices.map((device) => <option key={device.id} value={device.id}>{device.name}{device.is_default ? " Â· default" : ""}</option>)}</select><ChevronDown size={13} /></label>}<label className="select-control language-picker"><span className="sr-only">Spoken language</span><Languages size={14} /><select value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en-IN">English (India)</option><option value="hi-IN">Hindi / Hinglish</option><option value="bn-IN">Bengali</option><option value="ta-IN">Tamil</option><option value="te-IN">Telugu</option><option value="mr-IN">Marathi</option><option value="en-US">English (US)</option></select><ChevronDown size={13} /></label>{audioSource === "system" && <label className="select-control"><span>Whisper quality</span><select value={whisperModel} onChange={(event) => setWhisperModel(event.target.value as typeof whisperModel)}><option value="base">Base ? faster</option><option value="small">Small ? balanced</option><option value="medium">Medium ? slower</option></select></label>}</div>
+          <div className="session-selectors"><label className="select-control"><span className="sr-only">Audio source</span><select value={audioSource} onChange={(event) => setAudioSource(event.target.value as "browser" | "system")}><option value="browser">Browser microphone</option><option value="system">System audio · local</option></select><ChevronDown size={13} /></label>{audioSource === "system" && audioDevices.length > 0 && <label className="select-control device-picker"><span className="sr-only">Playback device</span><select value={deviceId} onChange={(event) => setDeviceId(event.target.value)}>{audioDevices.map((device) => <option key={device.id} value={device.id}>{device.name}{device.is_default ? " · default" : ""}</option>)}</select><ChevronDown size={13} /></label>}<label className="select-control language-picker"><span className="sr-only">Spoken language</span><Languages size={14} /><select value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en-IN">English (India)</option><option value="hi-IN">Hindi / Hinglish</option><option value="bn-IN">Bengali</option><option value="ta-IN">Tamil</option><option value="te-IN">Telugu</option><option value="mr-IN">Marathi</option><option value="en-US">English (US)</option></select><ChevronDown size={13} /></label>{audioSource === "system" && <label className="select-control"><span>Whisper quality</span><select value={whisperModel} onChange={(event) => setWhisperModel(event.target.value as typeof whisperModel)}><option value="base">Base ? faster</option><option value="small">Small ? balanced</option><option value="medium">Medium ? slower</option></select></label>}</div>
           <button className={`primary-button ${listening ? "recording" : ""}`} onClick={() => listening ? stopListening() : audioSource === "system" ? void startSystemAudio() : startListening()} aria-pressed={listening}>{listening ? <MicOff size={15} /> : <Mic size={15} />}{listening ? "Stop listening" : "Start listening"}<kbd>Space</kbd></button>
         </div>
         <div className="transcript-box"><div className="box-heading"><span>TRANSCRIPT</span><button className="text-button" onClick={clearTranscript}>Clear</button></div><p className={`transcript-content ${!transcript ? "muted-copy" : ""}`} aria-live="polite">{transcript || "Your words will appear here as you speak."}</p><p className="helper-copy">{listening ? "Speak a short phrase, then pause." : audioSource === "system" ? `Whisper token-score estimate ${transcriptConfidence === null ? "pending" : `${Math.round(transcriptConfidence * 100)}%`} (not accuracy); chunk latency ${transcriptLatencyMs === null ? "pending" : `${transcriptLatencyMs} ms`}. Review uncertain wording.` : "Browser speech recognition may use a browser-managed service."}</p></div>
@@ -448,8 +495,8 @@ function App() {
         <div className="box-heading"><span>ILLUSTRATIVE TEXT TOKENS</span><span className="demo-tag">NOT ISL TRANSLATION</span></div>
         <div className="gloss-list" aria-live="polite">{phrase ? phrase.gloss.map((word) => <span className="gloss-chip" key={word}>{word}</span>) : <span className="muted-copy small-copy">A supported phrase will appear here.</span>}</div>
         <div className="disclosure"><span className="info-symbol">i</span><p>{audioSource === "system" ? "System audio is processed by the local Windows service and is not uploaded by Aster. These four sample text mappings are not verified ISL." : "Aster matches four demo phrases to illustrative text tokens only. These examples are not verified ISL or open-ended translation."}</p></div>
-        <div className="quick-phrases"><div className="box-heading"><span>TRY A DEMO PHRASE</span><span>4 EXAMPLES</span></div><div className="phrase-buttons">{phrases.map((item) => <button key={item.text} className={phrase?.text === item.text ? "chosen" : ""} onClick={() => choosePhrase(item)}>{item.text}<span>â†’</span></button>)}</div></div>
-        <div className="card-footer"><span className="status-line"><i />{status}</span><button className="text-button" onClick={() => { const edited = window.prompt("Edit the transcript", transcript); if (edited !== null) { setTranscript(edited); setFinalTranscript(edited); const found = matchPhrase(edited); setPhrase(found ?? null); } }}>Edit transcript <span>â†—</span></button></div>
+        <div className="quick-phrases"><div className="box-heading"><span>TRY A DEMO PHRASE</span><span>4 EXAMPLES</span></div><div className="phrase-buttons">{phrases.map((item) => <button key={item.text} className={phrase?.text === item.text ? "chosen" : ""} onClick={() => choosePhrase(item)}>{item.text}<span>→</span></button>)}</div></div>
+        <div className="card-footer"><span className="status-line"><i />{status}</span><button className="text-button" onClick={() => { const edited = window.prompt("Edit the transcript", transcript); if (edited !== null) { setTranscript(edited); setFinalTranscript(edited); const found = matchPhrase(edited); setPhrase(found ?? null); } }}>Edit transcript <span>↗</span></button></div>
       </section>
 
       <section className="surface preview-card" aria-labelledby="preview-title">
@@ -459,7 +506,7 @@ function App() {
           <p className="avatar-caption">{approvedClip ? `${approvedClip.meaning} ? ${approvedClip.dialect}` : phrase ? `Illustrative text only ? ${phrase.gloss.join(" ? ")}` : "Neutral pose ? no reviewed sign clip loaded"}</p>
           <div className="preview-controls"><span className="clip-status"><i />{hasApprovedClip ? "Clip record ready" : "No reviewed clips"}</span></div>
         </div>
-        <div className="avatar-details"><div className="person-badge">A</div><div><strong>Aster 3D guide</strong><span>Neutral pose Â· illustrative model</span></div><span className="ready-badge"><i />{hasApprovedClip ? "Review passed" : "Review pending"}</span></div>
+        <div className="avatar-details"><div className="person-badge">A</div><div><strong>Aster 3D guide</strong><span>Neutral pose · illustrative model</span></div><span className="ready-badge"><i />{hasApprovedClip ? "Review passed" : "Review pending"}</span></div>
       </section>
     </div>
     );
@@ -470,17 +517,17 @@ function App() {
       <div className="feature-heading"><div><p className="eyebrow">YOUR LEARNING COMPANION</p><h2>Meet Dost</h2><p>Choose how you want help today. Teacher mode offers structured explanations; Friend mode is casual and encouraging.</p></div><div className="dost-orb"><Sparkles size={25} /></div></div>
       <div className="mode-switch" role="group" aria-label="Dost conversation mode"><button className={dostMode === "teacher" ? "selected" : ""} onClick={() => setDostMode("teacher")}><BookOpen size={16} />Teacher</button><button className={dostMode === "friend" ? "selected" : ""} onClick={() => setDostMode("friend")}><Sparkles size={16} />Friend</button></div>
       <div className="session-selectors"><label className="select-control"><span>Language</span><select value={dostLanguage} onChange={(event) => setDostLanguage(event.target.value as typeof dostLanguage)}><option value="en">English</option><option value="hi">Hindi</option><option value="hinglish">Hinglish</option></select></label><label className="select-control"><span>Answer style</span><select value={ageBand} onChange={(event) => setAgeBand(event.target.value as typeof ageBand)}><option value="child">Child</option><option value="teen">Teen</option><option value="adult">Adult</option></select></label></div>
-      <div className="chat-empty" aria-live="polite">{dostMessages.length ? dostMessages.map((message, index) => <p key={index}><strong>{message.role === "user" ? "You" : "Dost"}:</strong> {message.content}</p>) : <><div className="dost-avatar"><Sparkles size={19} /></div><h3>{dostMode === "teacher" ? "What would you like to learn?" : "Whatâ€™s on your mind?"}</h3><p>{dostMode === "teacher" ? "Ask about a topic and Dost will explain it step by step." : "Start a conversation at your own pace."}</p></>}{dostBusy && <p role="status">Dost is thinkingâ€¦</p>}</div>
+      <div className="chat-empty" aria-live="polite">{dostMessages.length ? dostMessages.map((message, index) => <p key={index}><strong>{message.role === "user" ? "You" : "Dost"}:</strong> {message.content}</p>) : <><div className="dost-avatar"><Sparkles size={19} /></div><h3>{dostMode === "teacher" ? "What would you like to learn?" : "What’s on your mind?"}</h3><p>{dostMode === "teacher" ? "Ask about a topic and Dost will explain it step by step." : "Start a conversation at your own pace."}</p></>}{dostBusy && <p role="status">Dost is thinking…</p>}</div>
       <div className="disclosure"><span className="info-symbol">i</span><p>When you select Send, your message and recent chat are sent to Google Gemini through your local service. Do not include sensitive personal information. Gemini is unavailable until you add your own API key.</p></div>
-      <div className="chat-compose"><input value={dostQuestion} onChange={(event) => setDostQuestion(event.target.value)} onKeyDown={handleKeyboard} placeholder="Ask Dost a questionâ€¦" aria-label="Ask Dost a question" /><button className="primary-button" onClick={() => void sendDostMessage()} disabled={dostBusy || !dostQuestion.trim()}><Send size={14} />Send</button></div>
+      <div className="chat-compose"><input value={dostQuestion} onChange={(event) => setDostQuestion(event.target.value)} onKeyDown={handleKeyboard} placeholder="Ask Dost a question…" aria-label="Ask Dost a question" /><button className="primary-button" onClick={() => void sendDostMessage()} disabled={dostBusy || !dostQuestion.trim()}><Send size={14} />Send</button></div>
       <p className="fine-print">Dost can make mistakes. Verify important information with trusted sources.</p>
     </section>
   );
 
   const renderLibrary = () => (
     <section className="library-layout">
-      <div className="surface library-intro"><p className="eyebrow">LEARNING MATERIALS</p><h2>Accessible library</h2><p>Open a text, Markdown, PDF, or PPTX file to read it with clear typography or listen with your browserâ€™s text-to-speech voice.</p><input ref={fileInput} type="file" accept=".txt,.md,.pdf,.pptx,text/plain,text/markdown,application/pdf" hidden onChange={(event) => void uploadDocument(event.target.files?.[0])} /><button className="primary-button" onClick={() => fileInput.current?.click()}><FileText size={15} />Open a document</button><span className="phase-note"><CircleHelp size={13} />PDF/PPTX files are extracted by the local service. Scanned-page OCR is not included.</span></div>
-      <div className="surface document-viewer"><div className="document-toolbar"><div><p className="eyebrow">CURRENT DOCUMENT</p><h3>{documentName || "No document selected"}</h3></div><div className="reader-controls"><button className="icon-button" aria-label={isReading ? "Pause reading" : "Read aloud"} onClick={toggleRead}>{isReading ? <Pause size={16} /> : <Volume2 size={16} />}</button><button className="icon-button" aria-label="Stop reading" onClick={() => { window.speechSynthesis.cancel(); setIsReading(false); }}><VolumeX size={16} /></button></div></div><div className="document-content">{documentBlocks.length ? documentBlocks.map((block, index) => block.type === "heading" ? <h3 key={index}>{block.text}</h3> : block.type === "list_item" ? <ul key={index}><li>{block.text}</li></ul> : <p key={index}>{block.text}</p>) : documentText ? documentText.split(/\n\s*\n/).map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 12)}`}>{paragraph}</p>) : <div className="empty-document"><FileText size={25} /><p>Your document will appear here.</p><span>Supported formats: TXT, Markdown, PDF, and PPTX.</span></div>}{documentWarnings.map((warning) => <p className="fine-print" key={warning}>{warning}</p>)}</div>{documentText && <div className="dictation-actions"><span className="fine-print">AI simplification sends up to 20,000 characters to Google Gemini when selected.</span><button className="secondary-button" disabled={simplifying} onClick={() => void simplifyDocument()}>{simplifying ? "Simplifyingâ€¦" : "Simplify with Gemini"}</button></div>}</div>
+      <div className="surface library-intro"><p className="eyebrow">LEARNING MATERIALS</p><h2>Accessible library</h2><p>Open a text, Markdown, PDF, or PPTX file to read it with clear typography or listen with your browser’s text-to-speech voice.</p><input ref={fileInput} type="file" accept=".txt,.md,.pdf,.pptx,text/plain,text/markdown,application/pdf" hidden onChange={(event) => void uploadDocument(event.target.files?.[0])} /><button className="primary-button" onClick={() => fileInput.current?.click()}><FileText size={15} />Open a document</button><span className="phase-note"><CircleHelp size={13} />PDF/PPTX files are extracted by the local service. Scanned-page OCR is not included.</span></div>
+      <div className="surface document-viewer"><div className="document-toolbar"><div><p className="eyebrow">CURRENT DOCUMENT</p><h3>{documentName || "No document selected"}</h3></div><div className="reader-controls"><button className="icon-button" aria-label={isReading ? "Pause reading" : "Read aloud"} onClick={toggleRead}>{isReading ? <Pause size={16} /> : <Volume2 size={16} />}</button><button className="icon-button" aria-label="Stop reading" onClick={() => { window.speechSynthesis.cancel(); setIsReading(false); }}><VolumeX size={16} /></button></div></div><div className="reader-tabs" role="tablist" aria-label="Reading mode"><button role="tab" aria-selected={readerMode === "read"} className={readerMode === "read" ? "selected" : ""} onClick={() => setReaderMode("read")}>Read</button><button role="tab" aria-selected={readerMode === "listen"} className={readerMode === "listen" ? "selected" : ""} onClick={() => { setReaderMode("listen"); toggleRead(); }}>Listen</button><button role="tab" aria-selected={readerMode === "braille"} className={readerMode === "braille" ? "selected" : ""} onClick={() => setReaderMode("braille")}>Braille preview</button></div><div className={`document-content ${readerMode === "braille" ? "braille-content" : ""}`}>{readerMode === "braille" ? <><p>{toBraille(documentText || "Your document will appear here after you open a file.")}</p><p className="fine-print">Basic uncontracted English character mapping preview. This is not a complete translation or a certified refreshable Braille display output.</p></> : documentBlocks.length ? documentBlocks.map((block, index) => block.type === "heading" ? <h3 key={index}>{block.text}</h3> : block.type === "list_item" ? <ul key={index}><li>{block.text}</li></ul> : <p key={index}>{block.text}</p>) : documentText ? documentText.split(/\n\s*\n/).map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 12)}`}>{paragraph}</p>) : <div className="empty-document"><FileText size={25} /><p>Your document will appear here.</p><span>Supported formats: TXT, Markdown, PDF, and PPTX.</span></div>}{documentWarnings.map((warning) => <p className="fine-print" key={warning}>{warning}</p>)}</div>{documentText && <div className="dictation-actions"><span className="fine-print">AI simplification sends up to 20,000 characters to Google Gemini when selected.</span><button className="secondary-button" disabled={simplifying} onClick={() => void simplifyDocument()}>{simplifying ? "Simplifying…" : "Simplify with Gemini"}</button></div>}</div>
     </section>
   );
 
@@ -493,12 +540,34 @@ function App() {
       <div className="feature-heading"><div><p className="eyebrow">CAMERA TO TEXT</p><h2>Sign input workspace</h2><p>Preview your hands and landmarks locally. This prototype does not recognize ISL words or letters.</p></div><div className="dost-orb"><Accessibility size={24} /></div></div>
       <div className="disclosure"><span className="info-symbol">i</span><p>Camera frames stay in this browser session. Hand landmark tracking loads its model and runtime from public CDNs. No classifier or validated sign dataset is included, so predictions and automatic speech are disabled.</p></div>
       <div className="avatar-stage sign-camera-stage"><video ref={signVideo} muted playsInline aria-label="Local hand camera preview"/><canvas ref={signCanvas} aria-hidden="true"/><p className="avatar-caption" role="status">{signStatus}</p></div>
-      <div className="session-tools"><button className={`primary-button ${signCapture ? "recording" : ""}`} onClick={() => signCapture ? stopSignCapture() : void startSignCapture()} aria-pressed={signCapture}>{signCapture ? <MicOff size={15}/> : <Mic size={15}/>} {signCapture ? "Stop camera" : "Start camera preview"}</button><button className="secondary-button" onClick={() => { setSignText(""); setSignStatus(signCapture ? "Tracking hands locally Â· no sign classifier loaded" : "Camera is off"); }}>Clear text</button></div>
+      <div className="session-tools"><button className={`primary-button ${signCapture ? "recording" : ""}`} onClick={() => signCapture ? stopSignCapture() : void startSignCapture()} aria-pressed={signCapture}>{signCapture ? <MicOff size={15}/> : <Mic size={15}/>} {signCapture ? "Stop camera" : "Start camera preview"}</button><button className="secondary-button" onClick={() => { setSignText(""); setSignStatus(signCapture ? "Tracking hands locally · no sign classifier loaded" : "Camera is off"); }}>Clear text</button></div>
       <div className="landmark-capture"><label>Signer pseudonym<input value={signerPseudonym} onChange={(event) => setSignerPseudonym(event.target.value)} autoComplete="off" /></label><label>ISL region or variant<input value={signRegion} onChange={(event) => setSignRegion(event.target.value)} /></label><label><input type="checkbox" checked={landmarkConsent} onChange={(event) => setLandmarkConsent(event.target.checked)} /> I have informed consent to collect this sign sample for research.</label><p>With camera running, enter a label below and collect a short sequence. Only normalized hand landmarks are held in memory; frames are not saved or uploaded.</p><div className="session-tools"><button className="secondary-button" disabled={!landmarkConsent || !signCapture || !signText.trim() || !signerPseudonym.trim()} aria-pressed={recordLandmarks} onClick={() => { const next = !recordLandmarks; recordLandmarksRef.current = next; setRecordLandmarks(next); if (next) { landmarkSamplesRef.current = []; setLandmarkSampleCount(0); lastLandmarkSampleAt.current = 0; } }}>{recordLandmarks ? "Stop sample capture" : "Record labeled landmarks"}</button><span role="status">{landmarkSampleCount} frames</span><button className="secondary-button" disabled={recordLandmarks || !landmarkSampleCount} onClick={() => { const payload = { schema: "aster-landmark-sequence-v1", label: signText.trim(), signer_id: signerPseudonym.trim(), region: signRegion.trim(), consent_confirmed: landmarkConsent, frames: landmarkSamplesRef.current }; const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: "application/json" })); const link = document.createElement("a"); link.href = url; link.download = `isl-landmarks-${Date.now()}.json`; link.click(); URL.revokeObjectURL(url); }}>Export sample JSON</button></div></div>
       <label htmlFor="sign-output">Editable recognized text (manual entry only)</label><textarea id="sign-output" className="dictation-area" value={signText} onChange={(event) => setSignText(event.target.value)} placeholder="Until reviewed ISL training data and an evaluated classifier are available, type the message here." />
       <div className="dictation-actions"><span className="status-line"><i/>{signCapture ? "Landmarks drawn locally" : "Camera stopped"}</span><button className="secondary-button" disabled={!signText.trim()} onClick={() => { const utterance = new SpeechSynthesisUtterance(signText); window.speechSynthesis.speak(utterance); }}>Speak typed text</button></div>
       <p className="fine-print">For virtual microphone routing, install and select a virtual audio cable as the meeting microphone. This browser preview does not inject audio into Meet, Zoom, or Teams.</p>
     </section>
+  );
+
+  const renderLiveCommunication = () => (
+    <section className="surface feature-workspace live-bridge">
+      <div className="feature-heading"><div><p className="eyebrow">LIVE COMMUNICATION</p><h2>Message queue</h2><p>Compose a short message, review it, then play it aloud from this device.</p></div><div className="dost-orb"><AudioLines size={24}/></div></div>
+      <div className="disclosure"><span className="info-symbol">i</span><p>This workspace does not recognize sign language or connect to a virtual meeting microphone. Speech plays through your selected system output.</p></div>
+      <form className="chat-compose" onSubmit={(event) => { event.preventDefault(); const text = liveDraft.trim(); if (text) { setLiveQueue((queue) => [...queue, text]); setLiveDraft(""); } }}><input value={liveDraft} onChange={(event) => setLiveDraft(event.target.value)} aria-label="Compose a message" placeholder="Type a message to say aloud?"/><button className="primary-button" disabled={!liveDraft.trim()}><Send size={14}/>Add to queue</button></form>
+      <div className="live-queue" aria-live="polite"><h3>Message queue <span>{liveQueue.length}</span></h3>{liveQueue.length ? liveQueue.map((text,index)=><div className="live-queue-item" key={`${index}-${text}`}><span>{text}</span><div><button className="secondary-button" onClick={()=>window.speechSynthesis.speak(new SpeechSynthesisUtterance(text))}><Volume2 size={14}/>Speak</button><button className="text-button" onClick={()=>setLiveQueue((queue)=>queue.filter((_,item)=>item!==index))}>Remove</button></div></div>) : <p className="muted-copy">Your messages will appear here before you choose to speak them.</p>}</div>
+      {liveQueue.length>0 && <div className="dictation-actions"><span className="status-line"><i/>You control each message</span><button className="secondary-button" onClick={()=>{const text=liveQueue.join(". "); window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}>Speak all messages</button><button className="text-button" onClick={()=>setLiveQueue([])}>Clear queue</button></div>}
+    </section>
+  );
+
+  const renderAvatar = () => (
+    <section className="surface feature-workspace"><div className="feature-heading"><div><p className="eyebrow">SIGNING AVATAR</p><h2>Avatar preview</h2><p>Reviewed sign clips and compatible rigged assets can play here after content review.</p></div><div className="dost-orb"><Accessibility size={24}/></div></div><div className="avatar-stage"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><Suspense fallback={<div className="avatar-load" role="status">Loading avatar?</div>}><AvatarScene/></Suspense><p className="avatar-caption">Neutral pose ? no reviewed signing assets available</p></div><div className="disclosure"><span className="info-symbol">i</span><p>This 3D figure is a visual placeholder. It does not perform ISL signs. The clip library requires consent, licensing, and Deaf signer/interpreter review.</p></div><button className="secondary-button" onClick={()=>setPage("interpreter")}>View speech workspace</button></section>
+  );
+
+  const renderDesktop = () => (
+    <section className="surface feature-workspace"><div className="feature-heading"><div><p className="eyebrow">DESKTOP COMPANION</p><h2>Coming later</h2><p>A transparent always-on-top signing overlay is a planned desktop feature.</p></div><span className="status-chip">Preview</span></div><div className="desktop-preview"><div className="desktop-window"><div className="window-dots"><i/><i/><i/></div><div className="window-placeholder"><Accessibility size={30}/><strong>Aster overlay</strong><span>Desktop integration is not built yet</span></div></div><ul><li>Windows desktop packaging is still in development.</li><li>No global shortcut or always-on-top window is installed.</li><li>Reviewed ISL avatar clips are not available yet.</li></ul></div></section>
+  );
+
+  const renderAccessibilitySettings = () => (
+    <section className="surface feature-workspace"><div className="feature-heading"><div><p className="eyebrow">YOUR PREFERENCES</p><h2>Accessibility settings</h2><p>Adjust the interface for your comfort. Preferences are saved in this browser.</p></div><div className="dost-orb"><Accessibility size={24}/></div></div><div className="settings-grid"><label className="setting-row"><span><strong>Text size</strong><small>Default or larger interface text</small></span><div className="font-size-options"><button aria-pressed={!largeText} onClick={()=>{setLargeText(false);localStorage.setItem("aster-large-text","false");}}>A</button><button aria-pressed={largeText} onClick={()=>{setLargeText(true);localStorage.setItem("aster-large-text","true");}}>A+</button></div></label><label className="setting-row"><span><strong>Dyslexia-friendly font</strong><small>Use a more distinct system font when available</small></span><input type="checkbox" checked={dyslexiaFont} onChange={(event)=>{setDyslexiaFont(event.target.checked);localStorage.setItem("aster-dyslexia-font",String(event.target.checked));}}/></label><label className="setting-row"><span><strong>High contrast</strong><small>Strengthen text and control contrast</small></span><input type="checkbox" checked={highContrast} onChange={(event)=>{setHighContrast(event.target.checked);localStorage.setItem("aster-high-contrast",String(event.target.checked));}}/></label><label className="setting-row"><span><strong>Reduce motion</strong><small>Limit interface movement and transitions</small></span><input type="checkbox" checked={reduceMotion} onChange={(event)=>{setReduceMotion(event.target.checked);localStorage.setItem("aster-reduce-motion",String(event.target.checked));}}/></label><label className="setting-row"><span><strong>Voice navigation</strong><small>Navigate by spoken page names</small></span><button className="secondary-button" onClick={startVoiceNavigation}>{voiceNavigation ? "Stop listening" : "Start listening"}</button></label></div><div className="disclosure"><span className="info-symbol">i</span><p>These preferences help customize the interface but do not establish WCAG 2.1 AA conformance. The dyslexia option uses fonts available on your device. See the audit guide for current verification status.</p></div></section>
   );
 
   const renderOverview = () => (
@@ -527,6 +596,10 @@ function App() {
 
       <section className="landing-dost"><div className="dost-mark"><Sparkles size={25}/></div><div><span className="landing-kicker">A FRIENDLY PLACE TO START</span><h2>Meet Dost, your learning companion.</h2><p>Ask a question, request a simpler explanation, or explore a topic in Teacher or Friend mode.</p></div><button className="primary-button" onClick={() => setPage("dost")}>Start a conversation <span>?</span></button></section>
 
+      <section className="landing-bridge"><div className="bridge-demo"><div className="bridge-header"><span><i/>Message queue</span><small>Manual text preview</small></div><div className="bridge-body"><div className="bridge-camera"><Accessibility size={28}/><span>Camera preview</span></div><div className="bridge-messages"><p>Hello</p><p>Thank you</p><p>Please help</p><button className="primary-button" onClick={() => setPage("live-communication")}>Open message queue</button></div></div></div><div className="bridge-copy"><span className="landing-kicker">LIVE COMMUNICATION</span><h2>A message bridge you control.</h2><p>Queue text, review each message, and speak it through your device. Sign recognition and virtual meeting microphone routing are not connected yet.</p><button className="secondary-button" onClick={() => setPage("live-communication")}>Explore live communication ?</button></div></section>
+      <section className="landing-visual-row"><div className="landing-visual-copy"><span className="landing-kicker">SIGNING AVATAR</span><h2>Designed for a reviewed signing library.</h2><p>Preview the current neutral 3D figure and learn what needs to happen before real ISL clips are added.</p><button className="primary-button" onClick={() => setPage("avatar")}>View avatar preview ?</button></div><div className="avatar-teaser"><div className="teaser-orbit"/><Accessibility size={54}/><span>Neutral pose ? no sign clips yet</span></div></section>
+      <section className="landing-desktop"><div className="desktop-teaser"><div className="desktop-teaser-top"><i/><i/><i/><span>aster.local/workspace</span></div><div><Accessibility size={28}/><strong>Desktop companion</strong><small>Planned Windows overlay</small></div></div><div><span className="landing-kicker">DESKTOP COMPANION</span><h2>Bring the workspace closer.</h2><p>A desktop overlay is part of the roadmap. The current web app does not install an always-on-top window or system-wide shortcut.</p><button className="secondary-button" onClick={() => setPage("desktop")}>View desktop status ?</button></div></section>
+
       <section className="landing-trust"><div><span className="landing-kicker">BUILT WITH CARE</span><h2>Access starts with honesty.</h2><p>Sign languages are full languages. Aster?s camera currently tracks hand landmarks but does not translate ISL. Real signing clips and recognition need consented data and review by Deaf ISL signers.</p></div><div className="trust-stats"><div><strong>Local</strong><span>System speech processing</span></div><div><strong>Reviewed</strong><span>Sign content gate</span></div><div><strong>Flexible</strong><span>Reading and voice tools</span></div></div></section>
       <footer className="landing-footer"><span>ASTER <i>?</i> LEARN. GROW. BELONG.</span><span>Designed for more accessible conversations.</span></footer>
     </div>
@@ -534,28 +607,33 @@ function App() {
 
   const title = navItems.find((item) => item.id === page)?.label ?? "Workspace";
   return (
-    <div className={`app-layout ${highContrast ? "high-contrast" : ""} ${largeText ? "large-text" : ""}`}>
+    <div className={`app-layout ${highContrast ? "high-contrast" : ""} ${largeText ? "large-text" : ""} ${dyslexiaFont ? "dyslexia-friendly" : ""} ${reduceMotion ? "reduced-motion" : ""}`}>
       <aside className="sidebar">
-        <button className="brand-lockup" onClick={() => setPage("overview")} aria-label="Aster overview"><span className="brand-mark">a</span><span>Aster<small>Learn Â· Grow Â· Belong</small></span></button>
+        <button className="brand-lockup" onClick={() => setPage("overview")} aria-label="Aster overview"><span className="brand-mark">a</span><span>Aster<small>Learn · Grow · Belong</small></span></button>
         <p className="sidebar-label">WORKSPACE</p>
         <nav aria-label="Main navigation">{navItems.map(({ id, label, icon: Icon }) => <button key={id} className={`nav-item ${page === id ? "active" : ""}`} onClick={() => setPage(id)} aria-current={page === id ? "page" : undefined}><Icon size={17} strokeWidth={1.8}/><span>{label}</span>{id === "interpreter" && <span className="nav-dot"/>}</button>)}</nav>
         <div className="sidebar-spacer"/>
-        <div className="sidebar-note"><span className="note-mark">âœ³</span><strong>Designed for access</strong><p>Readable layouts, simple controls, and room to learn.</p><div className="accessibility-toggles"><label><input type="checkbox" checked={highContrast} onChange={(event) => { setHighContrast(event.target.checked); localStorage.setItem("aster-high-contrast", String(event.target.checked)); }} /> High contrast</label><label><input type="checkbox" checked={largeText} onChange={(event) => { setLargeText(event.target.checked); localStorage.setItem("aster-large-text", String(event.target.checked)); }} /> Larger text</label></div></div>
+        <div className="sidebar-note"><span className="note-mark">✳</span><strong>Designed for access</strong><p>Readable layouts, simple controls, and room to learn.</p><div className="accessibility-toggles"><label><input type="checkbox" checked={highContrast} onChange={(event) => { setHighContrast(event.target.checked); localStorage.setItem("aster-high-contrast", String(event.target.checked)); }} /> High contrast</label><label><input type="checkbox" checked={largeText} onChange={(event) => { setLargeText(event.target.checked); localStorage.setItem("aster-large-text", String(event.target.checked)); }} /> Larger text</label></div></div>
         <button className="profile-row"><span className="profile-avatar">AS</span><span><strong>Abhinav</strong><small>Personal workspace</small></span><MoreHorizontal size={17}/></button>
       </aside>
       <main className="main-content">
-        <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{title}</strong></div><div className="topbar-end"><span className="privacy-indicator"><i/>Private session</span><button className="help-button" onClick={() => notify("Aster is an early prototype. Share feedback from the repository.")} aria-label="Help"><CircleHelp size={17}/></button></div></header>
+        <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{title}</strong></div><div className="topbar-end"><span className="privacy-indicator"><i/>Private session</span><button className={`voice-nav-button ${voiceNavigation ? "active" : ""}`} onClick={startVoiceNavigation} aria-pressed={voiceNavigation}><Mic size={14}/>{voiceNavigation ? "Listening?" : "Voice nav"}</button><button className="icon-button settings-shortcut" onClick={() => setPage("accessibility-settings")} aria-label="Accessibility settings"><Settings2 size={16}/></button><button className="help-button" onClick={() => notify("Aster is an early prototype. Share feedback from the repository.")} aria-label="Help"><CircleHelp size={17}/></button></div></header>
         <div className="page-content">
-          <section className="welcome-row"><div><p className="eyebrow">ACCESSIBLE COMMUNICATION</p><h1>{page === "overview" ? "Learn. Grow. Belong." : title}<span>.</span></h1><p>{page === "interpreter" ? "Make spoken conversations easier to follow." : page === "overview" ? "A little more access in every conversation." : page === "dost" ? "Learning support that meets you where you are." : page === "library" ? "Your learning materials, in a format that works for you." : page === "sign-to-speech" ? "Local hand tracking and editable text." : "A quiet space to capture your thoughts."}</p></div><div className="welcome-action"><span className="privacy-indicator"><i/>On-device session</span><button className="quiet-button" onClick={() => notify("How Aster works: choose a workspace, then follow its prompts.")}>How it works <span>â†—</span></button></div></section>
+          <section className="welcome-row"><div><p className="eyebrow">ACCESSIBLE COMMUNICATION</p><h1>{page === "overview" ? "Learn. Grow. Belong." : title}<span>.</span></h1><p>{page === "interpreter" ? "Make spoken conversations easier to follow." : page === "overview" ? "A little more access in every conversation." : page === "dost" ? "Learning support that meets you where you are." : page === "library" ? "Your learning materials, in a format that works for you." : page === "sign-to-speech" ? "Local hand tracking and editable text." : "A quiet space to capture your thoughts."}</p></div><div className="welcome-action"><span className="privacy-indicator"><i/>On-device session</span><button className="quiet-button" onClick={() => notify("How Aster works: choose a workspace, then follow its prompts.")}>How it works <span>↗</span></button></div></section>
           {page === "interpreter" && renderInterpreter()}
           {page === "dost" && renderDost()}
+          {page === "live-communication" && renderLiveCommunication()}
+          {page === "avatar" && renderAvatar()}
+          {page === "desktop" && renderDesktop()}
+          {page === "accessibility-settings" && renderAccessibilitySettings()}
           {page === "library" && renderLibrary()}
           {page === "dictation" && renderDictation()}
           {page === "sign-to-speech" && renderSignToSpeech()}
           {page === "overview" && renderOverview()}
-          <footer className="page-footer"><span>ASTER <i>Â·</i> EARLY ACCESS</span><span>Built for more accessible conversations.</span></footer>
+          <footer className="page-footer"><span>ASTER <i>·</i> EARLY ACCESS</span><span>Built for more accessible conversations.</span></footer>
         </div>
       </main>
+      <button className="floating-dost" onClick={() => setPage("dost")} aria-label="Open Dost learning companion"><Sparkles size={21}/><span>Dost</span></button>
       <div className={`toast ${toast ? "visible" : ""}`} role="status" aria-live="polite">{toast}</div>
     </div>
   );
