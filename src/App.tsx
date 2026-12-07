@@ -48,7 +48,7 @@ function matchPhrase(text: string) {
 }
 
 function App() {
-  const [page, setPage] = useState<Page>("interpreter");
+  const [page, setPage] = useState<Page>("overview");
   const [highContrast, setHighContrast] = useState(() => localStorage.getItem("aster-high-contrast") === "true");
   const [largeText, setLargeText] = useState(() => localStorage.getItem("aster-large-text") === "true");
   const [language, setLanguage] = useState("en-IN");
@@ -502,7 +502,34 @@ function App() {
   );
 
   const renderOverview = () => (
-    <div className="overview-layout"><section className="surface overview-hero"><div><p className="eyebrow">ACCESSIBILITY, BUILT AROUND YOU</p><h2>One companion for more accessible communication.</h2><p>Explore speech tools, accessible learning, and ISL research in a calm, welcoming workspace. Signing features remain clearly labeled while the reviewed content library grows.</p><button className="primary-button" onClick={() => setPage("interpreter")}><Languages size={15} />Open live interpreter</button></div><div className="hero-art"><div className="hero-ring ring-a"/><div className="hero-ring ring-b"/><span>âœ³</span></div></section><div className="overview-cards"><button className="surface overview-card" onClick={() => setPage("interpreter")}><Languages size={20}/><h3>Live interpreter</h3><p>Speech transcript and demo phrase matching.</p><span>Open workspace â†—</span></button><button className="surface overview-card" onClick={() => setPage("dost")}><Sparkles size={20}/><h3>Dost tutor</h3><p>Teacher and Friend modes for learning support.</p><span>Explore Dost â†—</span></button><button className="surface overview-card" onClick={() => setPage("library")}><Library size={20}/><h3>Accessible library</h3><p>Read text files and listen with text to speech.</p><span>Open library â†—</span></button><button className="surface overview-card" onClick={() => setPage("dictation")}><AudioLines size={20}/><h3>Voice studio</h3><p>Dictate, edit, and export your notes.</p><span>Start dictating â†—</span></button></div><section className="surface roadmap-callout"><Accessibility size={19}/><p><strong>Built with care.</strong> Sign language is a full language. Aster does not claim open-ended ISL translation yet; sign content and avatar work must be reviewed with Deaf ISL signers.</p></section></div>
+    <div className="landing-page">
+      <section className="landing-hero" aria-labelledby="landing-title">
+        <div className="landing-copy">
+          <span className="landing-kicker"><i/> ACCESSIBILITY, BUILT AROUND YOU</span>
+          <h2 id="landing-title">Communication should meet you <em>where you are.</em></h2>
+          <p>Aster brings speech tools, accessible learning, and ISL research into one welcoming workspace. Choose the way that works for you.</p>
+          <div className="landing-actions"><button className="primary-button" onClick={() => setPage("interpreter")}><Languages size={16}/>Explore speech tools</button><button className="secondary-button" onClick={() => setPage("dost")}><Sparkles size={16}/>Meet Dost</button></div>
+          <div className="landing-pills"><span>Speech tools</span><span>Accessible reading</span><span>ISL research</span><span>Voice studio</span></div>
+        </div>
+        <div className="landing-art" aria-label="Aster accessibility workspace illustration"><div className="landing-sun"/><div className="landing-card card-transcript"><span className="art-icon"><AudioLines size={17}/></span><div><small>VOICE TO TEXT</small><strong>Words, made visible</strong></div></div><div className="landing-orbit"><div className="landing-person"><span className="person-head"/><span className="person-body"/><span className="person-arm arm-left"/><span className="person-arm arm-right"/></div></div><div className="landing-card card-learn"><span className="art-icon sage"><BookOpen size={17}/></span><div><small>LEARN AT YOUR PACE</small><strong>Read ? listen ? learn</strong></div></div></div>
+      </section>
+
+      <section className="landing-section" id="ways-to-connect" aria-labelledby="ways-title"><div className="landing-section-heading"><span className="landing-kicker">ONE WORKSPACE, MANY WAYS IN</span><h2 id="ways-title">Tools for everyday communication</h2><p>Start with the feature you need. Each card opens a working Aster workspace.</p></div>
+        <div className="landing-feature-grid">
+          <button className="landing-feature" onClick={() => setPage("interpreter")}><span className="feature-icon coral"><Languages/></span><small>LIVE SPEECH</small><h3>Follow spoken conversations</h3><p>View browser or local system-audio transcription. Phrase tokens are illustrative, not ISL translation.</p><span className="feature-link">Open speech workspace <span>?</span></span></button>
+          <button className="landing-feature" onClick={() => setPage("dost")}><span className="feature-icon lilac"><Sparkles/></span><small>LEARNING COMPANION</small><h3>Ask Dost</h3><p>Teacher and Friend response styles with English, Hindi, and Hinglish options. Gemini key required.</p><span className="feature-link">Explore Dost <span>?</span></span></button>
+          <button className="landing-feature" onClick={() => setPage("library")}><span className="feature-icon sage"><BookOpen/></span><small>ACCESSIBLE READING</small><h3>Read and listen</h3><p>Open TXT, Markdown, PDF, and PPTX files. Extract text and use browser read-aloud.</p><span className="feature-link">Open the library <span>?</span></span></button>
+          <button className="landing-feature" onClick={() => setPage("dictation")}><span className="feature-icon butter"><Mic/></span><small>VOICE STUDIO</small><h3>Capture your thoughts</h3><p>Dictate, edit, and export notes from the browser speech interface.</p><span className="feature-link">Start dictating <span>?</span></span></button>
+          <button className="landing-feature" onClick={() => setPage("sign-to-speech")}><span className="feature-icon blush"><Accessibility/></span><small>ISL RESEARCH</small><h3>Explore hand landmarks</h3><p>Use the camera preview and consent-gated landmark capture. Recognition is not connected yet.</p><span className="feature-link">Open sign research <span>?</span></span></button>
+          <button className="landing-feature" onClick={() => { setHighContrast((value) => !value); localStorage.setItem("aster-high-contrast", String(!highContrast)); }}><span className="feature-icon ink"><Accessibility/></span><small>ACCESSIBILITY</small><h3>Make this space yours</h3><p>Turn on high contrast or larger text from the settings in the sidebar.</p><span className="feature-link">{highContrast ? "High contrast is on" : "Try high contrast"} <span>?</span></span></button>
+        </div>
+      </section>
+
+      <section className="landing-dost"><div className="dost-mark"><Sparkles size={25}/></div><div><span className="landing-kicker">A FRIENDLY PLACE TO START</span><h2>Meet Dost, your learning companion.</h2><p>Ask a question, request a simpler explanation, or explore a topic in Teacher or Friend mode.</p></div><button className="primary-button" onClick={() => setPage("dost")}>Start a conversation <span>?</span></button></section>
+
+      <section className="landing-trust"><div><span className="landing-kicker">BUILT WITH CARE</span><h2>Access starts with honesty.</h2><p>Sign languages are full languages. Aster?s camera currently tracks hand landmarks but does not translate ISL. Real signing clips and recognition need consented data and review by Deaf ISL signers.</p></div><div className="trust-stats"><div><strong>Local</strong><span>System speech processing</span></div><div><strong>Reviewed</strong><span>Sign content gate</span></div><div><strong>Flexible</strong><span>Reading and voice tools</span></div></div></section>
+      <footer className="landing-footer"><span>ASTER <i>?</i> LEARN. GROW. BELONG.</span><span>Designed for more accessible conversations.</span></footer>
+    </div>
   );
 
   const title = navItems.find((item) => item.id === page)?.label ?? "Workspace";
