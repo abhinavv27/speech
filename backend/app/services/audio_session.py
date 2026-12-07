@@ -121,9 +121,9 @@ class AudioSessionManager:
                     if not chunk:
                         continue
                     avg_logprob = sum(segment.avg_logprob for segment in segment_list) / len(segment_list)
-                    confidence = max(0.0, min(1.0, float(__import__("math").exp(avg_logprob))))
+                    token_probability_estimate = max(0.0, min(1.0, float(__import__("math").exp(avg_logprob))))
                     self._transcript = f"{self._transcript} {chunk}".strip()
-                    self.emit({"type": "transcript", "text": self._transcript, "delta": chunk, "language": self._language, "detected_language": _info.language, "confidence": confidence, "review_recommended": confidence < 0.55})
+                    self.emit({"type": "transcript", "text": self._transcript, "delta": chunk, "language": self._language, "detected_language": _info.language, "token_probability_estimate": token_probability_estimate, "review_recommended": token_probability_estimate < 0.55})
         except Exception as error:
             self.emit({
                 "type": "error",
