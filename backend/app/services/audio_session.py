@@ -20,6 +20,7 @@ class AudioSessionManager:
         self._active = False
         self._language = "auto"
         self._device_id: str | None = None
+        self._model_name = "small"
         self._transcript = ""
 
     def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
@@ -53,13 +54,14 @@ class AudioSessionManager:
             return None
         return asyncio.run_coroutine_threadsafe(self.broadcast(payload), self._loop)
 
-    def start(self, language: str, device_id: str | None) -> None:
+    def start(self, language: str, device_id: str | None, model_name: str = "small") -> None:
         with self._lock:
             if self._active:
                 raise RuntimeError("A system-audio session is already running.")
             self._active = True
             self._language = language
             self._device_id = device_id
+            self._model_name = model_name
             self._transcript = ""
             self._stop.clear()
             self._worker = threading.Thread(target=self._capture_and_transcribe, name="aster-audio-session", daemon=True)
@@ -75,7 +77,7 @@ class AudioSessionManager:
             import soundcard as sc
             from faster_whisper import WhisperModel
 
-            model_name = "base"
+            model_name = self._model_name
             model = WhisperModel(model_name, device="cpu", compute_type="int8")
             if self._stop.is_set():
                 return
@@ -114,11 +116,14 @@ class AudioSessionManager:
                         vad_filter=True,
                         condition_on_previous_text=False,
                     )
-                    chunk = " ".join(segment.text.strip() for segment in segments).strip()
+                    segment_list = list(segments)
+                    chunk = " ".join(segment.text.strip() for segment in segment_list).strip()
                     if not chunk:
                         continue
+                    avg_logprob = sum(segment.avg_logprob for segment in segment_list) / len(segment_list)
+                    confidence = max(0.0, min(1.0, float(__import__("math").exp(avg_logprob))))
                     self._transcript = f"{self._transcript} {chunk}".strip()
-                    self.emit({"type": "transcript", "text": self._transcript, "delta": chunk, "language": self._language})
+                    self.emit({"type": "transcript", "text": self._transcript, "delta": chunk, "language": self._language, "detected_language": _info.language, "confidence": confidence, "review_recommended": confidence < 0.55})
         except Exception as error:
             self.emit({
                 "type": "error",

@@ -36,8 +36,9 @@ app.add_middleware(
 
 
 class StartSessionRequest(BaseModel):
-    language: Literal["auto", "en", "hi"] = "auto"
+    language: Literal["auto", "en", "hi", "bn", "ta", "te", "mr"] = "auto"
     device_id: str | None = Field(default=None, max_length=512)
+    model: Literal["base", "small", "medium"] = "small"
 
 
 class ChatTurn(BaseModel):
@@ -135,7 +136,7 @@ def audio_devices() -> dict[str, object]:
 @app.post("/api/session/start", status_code=202)
 def start_session(request: StartSessionRequest) -> dict[str, str]:
     try:
-        audio_session.start(request.language, request.device_id)
+        audio_session.start(request.language, request.device_id, request.model)
     except RuntimeError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     return {"status": "starting", "message": "Local system-audio capture is starting."}
