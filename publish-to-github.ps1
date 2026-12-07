@@ -25,7 +25,7 @@ function Invoke-Git {
     }
 }
 
-$windowsSsh = "$env:WINDIR\System32\OpenSSH\ssh.exe"
+$windowsSsh = "$($env:WINDIR -replace '\\', '/')/System32/OpenSSH/ssh.exe"
 if (Test-Path $windowsSsh) {
     Invoke-Git config core.sshCommand $windowsSsh
 }
