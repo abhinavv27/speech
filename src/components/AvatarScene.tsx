@@ -1,6 +1,8 @@
-import { useRef } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import type { Group } from "three";
+import { useMemo, useRef } from "react";
+import { Canvas, useFrame, useLoader } from "@react-three/fiber";
+import type { Group, Object3D } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { SignClip } from "../content/isl/types";
 
 function AvatarModel() {
   const breathing = useRef<Group>(null);
@@ -62,13 +64,48 @@ function Arm({ side }: { side: "left" | "right" }) {
   );
 }
 
-export default function AvatarScene() {
+function ReviewedRig({ clip }: { clip: SignClip }) {
+  const gltf = useLoader(GLTFLoader, clip.animationAsset);
+  const scene = useMemo(() => gltf.scene.clone(true), [gltf.scene]);
+  const nodes = useMemo(() => {
+    const result = new Map<string, Object3D>();
+    scene.traverse((node) => result.set(node.name, node));
+    return result;
+  }, [scene]);
+  useFrame(({ clock }) => {
+    const time = (clock.elapsedTime * 1000) % clip.durationMs;
+    const frames = clip.keyframes;
+    if (!frames.length) return;
+    const nextIndex = frames.findIndex((frame) => frame.atMs >= time);
+    const right = nextIndex < 0 ? frames[frames.length - 1] : frames[nextIndex];
+    const left = nextIndex <= 0 ? frames[0] : frames[nextIndex - 1];
+    const span = Math.max(1, right.atMs - left.atMs);
+    const t = Math.min(1, Math.max(0, (time - left.atMs) / span));
+    for (const pose of right.poses) {
+      const before = left.poses.find((candidate) => candidate.bone === pose.bone);
+      const bone = nodes.get(pose.bone);
+      if (!bone) continue;
+      bone.rotation.set(...pose.rotation.map((value, axis) => {
+        const start = before?.rotation[axis as 0 | 1 | 2] ?? value;
+        return start + (value - start) * t;
+      }) as [number, number, number]);
+    }
+  });
+  return <primitive object={scene} />;
+}
+
+function AvatarContent({ clip }: { clip?: SignClip }) {
+  if (clip && /\.(glb|vrm)$/i.test(clip.animationAsset)) return <ReviewedRig clip={clip} />;
+  return <AvatarModel />;
+}
+
+export default function AvatarScene({ clip }: { clip?: SignClip }) {
   return (
     <Canvas className="avatar-canvas" camera={{ position: [0, 0.45, 4.65], fov: 35 }} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }}>
       <ambientLight intensity={1.5} />
       <directionalLight position={[-3, 5, 5]} intensity={2.1} />
       <directionalLight position={[4, 1, -2]} intensity={0.75} color="#d7ebdc" />
-      <AvatarModel />
+      <AvatarContent clip={clip} />
     </Canvas>
   );
 }
