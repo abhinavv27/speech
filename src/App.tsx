@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { DEMO_PHRASES, getPlayableClip } from "./content/isl/demoPhrases";
+import type { DemoPhrase } from "./content/isl/types";
+
+const AvatarScene = lazy(() => import("./components/AvatarScene"));
 import {
   Accessibility, AudioLines, BookOpen, ChevronDown, CircleHelp,
   FileText, Home, Languages, Library, Mic, MicOff, MoreHorizontal, Pause,
-  RotateCcw, Send, Settings2, Sparkles, Volume2, VolumeX, Zap,
+  Send, Settings2, Sparkles, Volume2, VolumeX, Zap,
 } from "lucide-react";
 
 type Page = "overview" | "interpreter" | "dost" | "library" | "dictation";
-type Phrase = { text: string; gloss: string[]; keywords: string[] };
 type RecognitionResult = { isFinal: boolean; 0: { transcript: string } };
 type RecognitionEvent = Event & { resultIndex: number; results: ArrayLike<RecognitionResult> };
 type Recognition = {
@@ -26,12 +29,7 @@ type SpeechWindow = Window & {
 };
 type AudioDevice = { id: string; name: string; is_default: boolean };
 
-const phrases: Phrase[] = [
-  { text: "Hello, how are you?", gloss: ["HELLO", "YOU", "HOW"], keywords: ["hello", "how are you"] },
-  { text: "Thank you", gloss: ["THANK-YOU"], keywords: ["thank", "thanks"] },
-  { text: "Please repeat that", gloss: ["PLEASE", "REPEAT"], keywords: ["repeat", "again"] },
-  { text: "I understand", gloss: ["I", "UNDERSTAND"], keywords: ["understand", "got it"] },
-];
+const phrases = DEMO_PHRASES;
 
 const navItems: { id: Page; label: string; icon: typeof Home }[] = [
   { id: "overview", label: "Overview", icon: Home },
@@ -57,8 +55,7 @@ function App() {
   const [listening, setListening] = useState(false);
   const [status, setStatus] = useState("Ready when you are");
   const [toast, setToast] = useState("");
-  const [phrase, setPhrase] = useState<Phrase | null>(null);
-  const [speed, setSpeed] = useState(1);
+  const [phrase, setPhrase] = useState<DemoPhrase | null>(null);
   const [dostMode, setDostMode] = useState<"teacher" | "friend">("teacher");
   const [dostQuestion, setDostQuestion] = useState("");
   const [documentName, setDocumentName] = useState("");
@@ -109,7 +106,7 @@ function App() {
         const match = matchPhrase(completed || finalChunk);
         if (match) {
           setPhrase(match);
-          setStatus("Reviewed phrase matched");
+          setStatus("Demo phrase matched");
         } else {
           setPhrase(null);
           setStatus("Transcript ready · no phrase match");
@@ -162,7 +159,7 @@ function App() {
           setFinalTranscript(message.text);
           const found = matchPhrase(message.text);
           setPhrase(found ?? null);
-          setStatus(found ? "Reviewed phrase matched" : "Local transcript updated · no phrase match");
+          setStatus(found ? "Demo phrase matched" : "Local transcript updated · no phrase match");
         } else if (message.type === "error") {
           setListening(false);
           activeCaptureRef.current = null;
@@ -250,11 +247,11 @@ function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [page, listening]);
 
-  const choosePhrase = (item: Phrase) => {
+  const choosePhrase = (item: DemoPhrase) => {
     setPhrase(item);
     setTranscript(item.text);
     setFinalTranscript(item.text);
-    setStatus("Reviewed phrase matched");
+    setStatus("Demo phrase matched");
   };
 
   const clearTranscript = () => {
@@ -267,7 +264,7 @@ function App() {
   const uploadDocument = async (file?: File) => {
     if (!file) return;
     if (!/\.(txt|md)$/i.test(file.name)) {
-      notify("This first phase reads .txt and .md files. PDF and PPTX parsing is planned for Phase 3.");
+      notify("This phase reads .txt and .md files. PDF and PPTX parsing is planned for Phase 4.");
       return;
     }
     setDocumentName(file.name);
@@ -301,7 +298,9 @@ function App() {
     if (event.key === "Enter") sendDostMessage();
   };
 
-  const renderInterpreter = () => (
+  const renderInterpreter = () => {
+    const hasApprovedClip = phrase?.gloss.some((word) => Boolean(getPlayableClip(word))) ?? false;
+    return (
     <div className="work-grid">
       <section className="surface translation-card" aria-labelledby="translation-title">
         <div className="card-top"><div><p className="eyebrow"><span className="live-dot" /> LIVE SESSION</p><h2 id="translation-title">Speech to signs</h2></div><button className="icon-button" aria-label="Session settings"><Settings2 size={17} /></button></div>
@@ -311,25 +310,26 @@ function App() {
         </div>
         <div className="transcript-box"><div className="box-heading"><span>TRANSCRIPT</span><button className="text-button" onClick={clearTranscript}>Clear</button></div><p className={`transcript-content ${!transcript ? "muted-copy" : ""}`} aria-live="polite">{transcript || "Your words will appear here as you speak."}</p><p className="helper-copy">{listening ? "Speak a short phrase, then pause." : "Microphone speech recognition runs in your browser."}</p></div>
         <div className="hairline" />
-        <div className="box-heading"><span>ISL GLOSS PREVIEW</span><span className="demo-tag">REVIEWED PHRASE SET</span></div>
+        <div className="box-heading"><span>ILLUSTRATIVE TEXT TOKENS</span><span className="demo-tag">NOT ISL TRANSLATION</span></div>
         <div className="gloss-list" aria-live="polite">{phrase ? phrase.gloss.map((word) => <span className="gloss-chip" key={word}>{word}</span>) : <span className="muted-copy small-copy">A supported phrase will appear here.</span>}</div>
-        <div className="disclosure"><span className="info-symbol">i</span><p>{audioSource === "system" ? "System audio is processed by the local Windows service and is not uploaded by Aster. Four reviewed phrases are matched; this is not fluent ISL translation." : "Aster currently matches four demo phrases. It does not translate open-ended speech into fluent ISL. Sign video and avatar animation are in a later phase."}</p></div>
-        <div className="quick-phrases"><div className="box-heading"><span>TRY A REVIEWED PHRASE</span><span>4 EXAMPLES</span></div><div className="phrase-buttons">{phrases.map((item) => <button key={item.text} className={phrase?.text === item.text ? "chosen" : ""} onClick={() => choosePhrase(item)}>{item.text}<span>→</span></button>)}</div></div>
+        <div className="disclosure"><span className="info-symbol">i</span><p>{audioSource === "system" ? "System audio is processed by the local Windows service and is not uploaded by Aster. These four sample text mappings are not verified ISL." : "Aster matches four demo phrases to illustrative text tokens only. These examples are not verified ISL or open-ended translation."}</p></div>
+        <div className="quick-phrases"><div className="box-heading"><span>TRY A DEMO PHRASE</span><span>4 EXAMPLES</span></div><div className="phrase-buttons">{phrases.map((item) => <button key={item.text} className={phrase?.text === item.text ? "chosen" : ""} onClick={() => choosePhrase(item)}>{item.text}<span>→</span></button>)}</div></div>
         <div className="card-footer"><span className="status-line"><i />{status}</span><button className="text-button" onClick={() => { const edited = window.prompt("Edit the transcript", transcript); if (edited !== null) { setTranscript(edited); setFinalTranscript(edited); const found = matchPhrase(edited); setPhrase(found ?? null); } }}>Edit transcript <span>↗</span></button></div>
       </section>
 
       <section className="surface preview-card" aria-labelledby="preview-title">
-        <div className="card-top"><div><p className="eyebrow">SIGNING PREVIEW</p><h2 id="preview-title">Your interpreter</h2></div><button className="icon-button" aria-label="Avatar settings"><Settings2 size={17} /></button></div>
-        <div className="avatar-stage" aria-label="Illustrated avatar placeholder. Not validated ISL signing.">
+        <div className="card-top"><div><p className="eyebrow">3D AVATAR STAGE</p><h2 id="preview-title">Signing preview</h2></div><button className="icon-button" aria-label="Avatar settings" onClick={() => notify("The neutral avatar is a placeholder. Reviewed signing clips are not in the catalog yet.")}><Settings2 size={17} /></button></div>
+        <div className="avatar-stage" aria-label="Neutral 3D avatar placeholder. It does not perform sign language.">
           <div className="orbit orbit-a" /><div className="orbit orbit-b" />
-          <div className={`avatar ${phrase ? "avatar-active" : ""}`} aria-hidden="true"><div className="hair" /><div className="face"><i className="eye eye-a" /><i className="eye eye-b" /><i className="brow brow-a" /><i className="brow brow-b" /><i className="nose" /><i className="smile" /></div><div className="neck" /><div className="torso" /><div className="arm arm-a"><i className="palm" /><i className="finger finger-a" /><i className="finger finger-b" /><i className="finger finger-c" /></div><div className="arm arm-b"><i className="palm" /><i className="finger finger-a" /><i className="finger finger-b" /><i className="finger finger-c" /></div></div>
-          <p className="avatar-caption">{phrase ? `Gloss only · ${phrase.gloss.join(" · ")}` : "Awaiting a supported phrase"}</p>
-          <div className="preview-controls"><button aria-label="Replay preview" onClick={() => phrase ? notify("Real ISL avatar playback is planned for a later phase.") : notify("Choose a supported phrase first.")}><RotateCcw size={14} /></button><button aria-label="Pause preview" onClick={() => notify("No avatar animation is playing yet.")}><Pause size={14} /></button><label className="speed-select"><span className="sr-only">Preview speed</span><select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}><option value={1}>1×</option><option value={0.75}>0.75×</option><option value={0.5}>0.5×</option></select><ChevronDown size={12} /></label><button aria-label="Expand preview" onClick={() => notify("Expanded avatar preview is planned for a later phase.")}>⛶</button></div>
+          <Suspense fallback={<div className="avatar-load" role="status">Preparing the 3D preview…</div>}><AvatarScene /></Suspense>
+          <p className="avatar-caption">{phrase ? `Text example · ${phrase.gloss.join(" · ")}` : "Neutral pose · no sign clip loaded"}</p>
+          <div className="preview-controls"><span className="clip-status"><i />{hasApprovedClip ? "Clip record ready" : "No reviewed clips"}</span></div>
         </div>
-        <div className="avatar-details"><div className="person-badge">A</div><div><strong>Aster guide</strong><span>Illustrative UI placeholder</span></div><span className="ready-badge"><i />{phrase ? "Gloss ready" : "Ready"}</span></div>
+        <div className="avatar-details"><div className="person-badge">A</div><div><strong>Aster 3D guide</strong><span>Neutral pose · illustrative model</span></div><span className="ready-badge"><i />{hasApprovedClip ? "Review passed" : "Review pending"}</span></div>
       </section>
     </div>
-  );
+    );
+  };
 
   const renderDost = () => (
     <section className="surface feature-workspace">
@@ -343,7 +343,7 @@ function App() {
 
   const renderLibrary = () => (
     <section className="library-layout">
-      <div className="surface library-intro"><p className="eyebrow">LEARNING MATERIALS</p><h2>Accessible library</h2><p>Open a text or Markdown file to read it with clear typography or listen with your browser’s text-to-speech voice.</p><input ref={fileInput} type="file" accept=".txt,.md,text/plain,text/markdown" hidden onChange={(event) => void uploadDocument(event.target.files?.[0])} /><button className="primary-button" onClick={() => fileInput.current?.click()}><FileText size={15} />Open a document</button><span className="phase-note"><CircleHelp size={13} />PDF and PPTX extraction with structure is planned for Phase 3.</span></div>
+      <div className="surface library-intro"><p className="eyebrow">LEARNING MATERIALS</p><h2>Accessible library</h2><p>Open a text or Markdown file to read it with clear typography or listen with your browser’s text-to-speech voice.</p><input ref={fileInput} type="file" accept=".txt,.md,text/plain,text/markdown" hidden onChange={(event) => void uploadDocument(event.target.files?.[0])} /><button className="primary-button" onClick={() => fileInput.current?.click()}><FileText size={15} />Open a document</button><span className="phase-note"><CircleHelp size={13} />PDF and PPTX extraction with structure is planned for Phase 4.</span></div>
       <div className="surface document-viewer"><div className="document-toolbar"><div><p className="eyebrow">CURRENT DOCUMENT</p><h3>{documentName || "No document selected"}</h3></div><div className="reader-controls"><button className="icon-button" aria-label={isReading ? "Pause reading" : "Read aloud"} onClick={toggleRead}>{isReading ? <Pause size={16} /> : <Volume2 size={16} />}</button><button className="icon-button" aria-label="Stop reading" onClick={() => { window.speechSynthesis.cancel(); setIsReading(false); }}><VolumeX size={16} /></button></div></div><div className="document-content">{documentText ? documentText.split(/\n\s*\n/).map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 12)}`}>{paragraph}</p>) : <div className="empty-document"><FileText size={25} /><p>Your document will appear here.</p><span>For now, supported formats are .txt and .md.</span></div>}</div></div>
     </section>
   );
@@ -353,7 +353,7 @@ function App() {
   );
 
   const renderOverview = () => (
-    <div className="overview-layout"><section className="surface overview-hero"><div><p className="eyebrow">ACCESSIBILITY, BUILT AROUND YOU</p><h2>Learn. Grow. Belong.</h2><p>Aster brings communication, learning support, and accessible reading together in one workspace.</p><button className="primary-button" onClick={() => setPage("interpreter")}><Languages size={15} />Open live interpreter</button></div><div className="hero-art"><div className="hero-ring ring-a"/><div className="hero-ring ring-b"/><span>✳</span></div></section><div className="overview-cards"><button className="surface overview-card" onClick={() => setPage("interpreter")}><Languages size={20}/><h3>Live interpreter</h3><p>Speech transcript and reviewed phrase preview.</p><span>Open workspace ↗</span></button><button className="surface overview-card" onClick={() => setPage("dost")}><Sparkles size={20}/><h3>Dost tutor</h3><p>Teacher and Friend modes for learning support.</p><span>Explore Dost ↗</span></button><button className="surface overview-card" onClick={() => setPage("library")}><Library size={20}/><h3>Accessible library</h3><p>Read text files and listen with text to speech.</p><span>Open library ↗</span></button><button className="surface overview-card" onClick={() => setPage("dictation")}><AudioLines size={20}/><h3>Voice studio</h3><p>Dictate, edit, and export your notes.</p><span>Start dictating ↗</span></button></div><section className="surface roadmap-callout"><Accessibility size={19}/><p><strong>Built with care.</strong> Sign language is a full language. Aster does not claim open-ended ISL translation yet; sign content and avatar work must be reviewed with Deaf ISL signers.</p></section></div>
+    <div className="overview-layout"><section className="surface overview-hero"><div><p className="eyebrow">ACCESSIBILITY, BUILT AROUND YOU</p><h2>Learn. Grow. Belong.</h2><p>Aster brings communication, learning support, and accessible reading together in one workspace.</p><button className="primary-button" onClick={() => setPage("interpreter")}><Languages size={15} />Open live interpreter</button></div><div className="hero-art"><div className="hero-ring ring-a"/><div className="hero-ring ring-b"/><span>✳</span></div></section><div className="overview-cards"><button className="surface overview-card" onClick={() => setPage("interpreter")}><Languages size={20}/><h3>Live interpreter</h3><p>Speech transcript and demo phrase matching.</p><span>Open workspace ↗</span></button><button className="surface overview-card" onClick={() => setPage("dost")}><Sparkles size={20}/><h3>Dost tutor</h3><p>Teacher and Friend modes for learning support.</p><span>Explore Dost ↗</span></button><button className="surface overview-card" onClick={() => setPage("library")}><Library size={20}/><h3>Accessible library</h3><p>Read text files and listen with text to speech.</p><span>Open library ↗</span></button><button className="surface overview-card" onClick={() => setPage("dictation")}><AudioLines size={20}/><h3>Voice studio</h3><p>Dictate, edit, and export your notes.</p><span>Start dictating ↗</span></button></div><section className="surface roadmap-callout"><Accessibility size={19}/><p><strong>Built with care.</strong> Sign language is a full language. Aster does not claim open-ended ISL translation yet; sign content and avatar work must be reviewed with Deaf ISL signers.</p></section></div>
   );
 
   const title = navItems.find((item) => item.id === page)?.label ?? "Workspace";

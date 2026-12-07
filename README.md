@@ -22,9 +22,16 @@ The product is being built in phases. Aster is a working product name.
 
 Start the service in a separate PowerShell window with `.\run-backend.ps1`. The first run creates `.venv`, installs the local requirements, and Faster-Whisper downloads its model when the first capture starts.
 
+## Phase 3 — 3D avatar and sign-content review gate (complete)
+
+- Three.js/React Three Fiber neutral 3D stage with a lightweight idle pose.
+- Typed sign-clip metadata for dialect, meaning, consent, asset digest, license, keyframes, non-manual markers, and review decisions.
+- Playback approval requires both a Deaf ISL signer and an ISL interpreter, plus consent, a redistributable asset license, a valid digest, and valid keyframe bounds.
+- The playable catalog is intentionally empty; the four visible phrase mappings are illustrative text only. See [the ISL content review guide](docs/isl-content-review.md).
+
 ## Current limits
 
-The phrase matcher covers four demo phrases. Browser speech recognition availability depends on browser support and may use a browser-managed speech service; choose local system audio for local Faster-Whisper transcription. The illustrated figure is not a signing avatar. Dost is not yet connected to an AI provider. PDF/PPTX parsing and sign-to-speech are future phases. Aster is not an interpreter and is not a substitute for one.
+The phrase matcher covers four demo phrases. Browser speech recognition availability depends on browser support and may use a browser-managed speech service; choose local system audio for local Faster-Whisper transcription. The 3D figure is a neutral pose, not a signing avatar. No ISL sign clips are shipped until review and licensing are in place. Dost is not yet connected to an AI provider. PDF/PPTX parsing and sign-to-speech are future phases. Aster is not an interpreter and is not a substitute for one.
 
 ## Run locally
 
@@ -41,7 +48,7 @@ Open the local URL printed by Vite. Browser microphone access works on `localhos
 
 1. **Workspace foundation:** accessible Vite/React app and local browser capabilities. Complete.
 2. **Desktop speech pipeline:** Windows system-audio capture, local FastAPI service, live transcription, clear capture state, and session controls. Complete.
-3. **ISL content and avatar:** versioned, provenance-tracked signs reviewed with Deaf ISL contributors; real avatar playback only for reviewed content.
+3. **ISL content and avatar:** versioned, provenance-tracked signs reviewed with Deaf ISL contributors; real avatar playback only for reviewed content. Review gate and 3D stage complete; assets pending community review.
 4. **Dost and accessible documents:** secured AI service integration, structured PDF/PPTX extraction, and age/language-aware tutor behavior.
 5. **Sign-to-speech:** webcam capture, consented ISL dataset process, recognition with signer-independent evaluation, editable text, local speech, and virtual microphone integration.
 6. **Release readiness:** accessibility review, privacy controls, performance measurement, Windows packaging, and community evaluation.
