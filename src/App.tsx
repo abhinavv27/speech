@@ -29,6 +29,7 @@ type SpeechWindow = Window & {
   webkitSpeechRecognition?: new () => Recognition;
 };
 type AudioDevice = { id: string; name: string; is_default: boolean };
+type LocalAudioStatus = "idle" | "checking" | "ready" | "unavailable" | "no-devices";
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type DocumentBlock = { type: "heading" | "paragraph" | "list_item" | "notice"; text: string; location?: string };
 type AvatarPreviewState = "idle" | "listening" | "processing" | "namaste" | "thank-you";
@@ -49,6 +50,7 @@ const avatarStates: { id: AvatarPreviewState; label: string; description: string
 ];
 
 const phrases = DEMO_PHRASES;
+const MAX_LANDMARK_FRAMES = 300;
 const brailleMap: Record<string, string> = { a:"â ",b:"â ƒ",c:"â ‰",d:"â ™",e:"â ‘",f:"â ‹",g:"â ›",h:"â “",i:"â Š",j:"â š",k:"â …",l:"â ‡",m:"â ",n:"â ",o:"â •",p:"â ",q:"â Ÿ",r:"â —",s:"â Ž",t:"â ž",u:"â ¥",v:"â §",w:"â º",x:"â ­",y:"â ½",z:"â µ"," ":" ",".":"â ²",",":"â ‚","?":"â ¦","!":"â –","'":"â „","-":"â ¤" };
 function toBraille(text: string) { return [...text.toLowerCase()].map((character) => brailleMap[character] ?? character).join(""); }
 
@@ -85,6 +87,8 @@ function App() {
   const [transcriptLatencyMs, setTranscriptLatencyMs] = useState<number | null>(null);
   const [audioSource, setAudioSource] = useState<"browser" | "system">("browser");
   const [audioDevices, setAudioDevices] = useState<AudioDevice[]>([]);
+  const [localAudioStatus, setLocalAudioStatus] = useState<LocalAudioStatus>("idle");
+  const [audioDeviceRefresh, setAudioDeviceRefresh] = useState(0);
   const [deviceId, setDeviceId] = useState("");
   const [transcript, setTranscript] = useState("");
   const [finalTranscript, setFinalTranscript] = useState("");
@@ -138,6 +142,7 @@ function App() {
   const recordLandmarksRef = useRef(false);
   const landmarkSamplesRef = useRef<Array<{ timeMs: number; hands: number[][][] }>>([]);
   const lastLandmarkSampleAt = useRef(0);
+  const landmarkCaptureStartedAt = useRef(0);
   const activeCaptureRef = useRef<"browser" | "dictation" | "system" | null>(null);
 
   useEffect(() => {
@@ -412,17 +417,19 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (audioSource !== "system") return;
+    if (audioSource !== "system") { setLocalAudioStatus("idle"); return; }
     const controller = new AbortController();
+    setLocalAudioStatus("checking");
     void fetch("http://127.0.0.1:8765/api/audio/devices", { signal: controller.signal })
       .then((response) => response.ok ? response.json() as Promise<{ default_device_id: string; devices: AudioDevice[] }> : Promise.reject(new Error("Local audio service unavailable")))
       .then((result) => {
         setAudioDevices(result.devices);
         setDeviceId((current) => current || result.default_device_id);
+        setLocalAudioStatus(result.devices.length ? "ready" : "no-devices");
       })
-      .catch(() => setAudioDevices([]));
+      .catch(() => { if (!controller.signal.aborted) { setAudioDevices([]); setLocalAudioStatus("unavailable"); } });
     return () => controller.abort();
-  }, [audioSource]);
+  }, [audioSource, audioDeviceRefresh]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -529,6 +536,15 @@ function App() {
     setSignCapture(false); setSignStatus("Camera is off"); stablePrediction.current = { value: "", frames: 0 };
   };
 
+  const clearLandmarkSamples = () => {
+    recordLandmarksRef.current = false;
+    setRecordLandmarks(false);
+    landmarkSamplesRef.current = [];
+    setLandmarkSampleCount(0);
+    lastLandmarkSampleAt.current = 0;
+    landmarkCaptureStartedAt.current = 0;
+  };
+
   const startSignCapture = async () => {
     if (!navigator.mediaDevices?.getUserMedia) { notify("Camera access requires localhost or HTTPS in a supported browser."); return; }
     setSignStatus("Loading local hand trackerâ€¦");
@@ -548,7 +564,12 @@ function App() {
         canvas.width = video.videoWidth; canvas.height = video.videoHeight; ctx.clearRect(0, 0, canvas.width, canvas.height);
         const frameTime = performance.now();
         const result = tracker.detectForVideo(video, frameTime);
-        if (recordLandmarksRef.current && frameTime - lastLandmarkSampleAt.current >= 100) { landmarkSamplesRef.current.push({ timeMs: Math.round(frameTime), hands: result.landmarks.map((hand) => hand.map((point) => [point.x, point.y, point.z])) }); lastLandmarkSampleAt.current = frameTime; setLandmarkSampleCount(landmarkSamplesRef.current.length); }
+        if (recordLandmarksRef.current && frameTime - lastLandmarkSampleAt.current >= 100) {
+          landmarkSamplesRef.current.push({ timeMs: Math.round(frameTime - landmarkCaptureStartedAt.current), hands: result.landmarks.map((hand) => hand.map((point) => [point.x, point.y, point.z])) });
+          lastLandmarkSampleAt.current = frameTime;
+          setLandmarkSampleCount(landmarkSamplesRef.current.length);
+          if (landmarkSamplesRef.current.length >= MAX_LANDMARK_FRAMES) { recordLandmarksRef.current = false; setRecordLandmarks(false); setSignStatus("Sample limit reached · stop the camera or clear/export the sample"); }
+        }
         for (const landmarks of result.landmarks) {
           ctx.fillStyle = "#7b5be6"; ctx.strokeStyle = "#d4c9ff"; ctx.lineWidth = 3;
           for (const point of landmarks) { ctx.beginPath(); ctx.arc(point.x * canvas.width, point.y * canvas.height, 4, 0, Math.PI * 2); ctx.fill(); }
@@ -575,6 +596,7 @@ function App() {
           <div className="session-selectors"><label className="select-control"><span className="sr-only">Audio source</span><select value={audioSource} onChange={(event) => setAudioSource(event.target.value as "browser" | "system")}><option value="browser">Browser microphone</option><option value="system">System audio Â· local</option></select><ChevronDown size={13} /></label>{audioSource === "system" && audioDevices.length > 0 && <label className="select-control device-picker"><span className="sr-only">Playback device</span><select value={deviceId} onChange={(event) => setDeviceId(event.target.value)}>{audioDevices.map((device) => <option key={device.id} value={device.id}>{device.name}{device.is_default ? " Â· default" : ""}</option>)}</select><ChevronDown size={13} /></label>}<label className="select-control language-picker"><span className="sr-only">Spoken language</span><Languages size={14} /><select value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en-IN">English (India)</option><option value="hi-IN">Hindi / Hinglish</option><option value="bn-IN">Bengali</option><option value="ta-IN">Tamil</option><option value="te-IN">Telugu</option><option value="mr-IN">Marathi</option><option value="en-US">English (US)</option></select><ChevronDown size={13} /></label>{audioSource === "system" && <label className="select-control"><span>Whisper quality</span><select value={whisperModel} onChange={(event) => setWhisperModel(event.target.value as typeof whisperModel)}><option value="base">Base ? faster</option><option value="small">Small ? balanced</option><option value="medium">Medium ? slower</option></select></label>}</div>
           <button className={`primary-button ${listening ? "recording" : ""}`} onClick={() => listening ? stopListening() : audioSource === "system" ? void startSystemAudio() : startListening()} aria-pressed={listening}>{listening ? <MicOff size={15} /> : <Mic size={15} />}{listening ? "Stop listening" : "Start listening"}<kbd>Space</kbd></button>
         </div>
+        {audioSource === "system" && <div className={`local-audio-health ${localAudioStatus}`} role="status" aria-live="polite"><span className="local-audio-indicator" aria-hidden="true" /><span>{localAudioStatus === "checking" ? "Checking local audio service…" : localAudioStatus === "ready" ? `${audioDevices.length} playback device${audioDevices.length === 1 ? "" : "s"} available · transcription stays on this device` : localAudioStatus === "no-devices" ? "Service is running, but no playback devices were found. Check audio output and permissions." : localAudioStatus === "unavailable" ? "Local service is unavailable. Start it with run-backend.ps1, then retry." : ""}</span>{localAudioStatus !== "checking" && <button type="button" className="text-button" onClick={() => setAudioDeviceRefresh((current) => current + 1)}>Refresh devices</button>}</div>}
         <div className="transcript-box"><div className="box-heading"><span>TRANSCRIPT</span><button className="text-button" onClick={clearTranscript}>Clear</button></div><p className={`transcript-content ${!transcript ? "muted-copy" : ""}`} aria-live="polite">{transcript || "Your words will appear here as you speak."}</p><p className="helper-copy">{listening ? "Speak a short phrase, then pause." : audioSource === "system" ? `Whisper token-score estimate ${transcriptConfidence === null ? "pending" : `${Math.round(transcriptConfidence * 100)}%`} (not accuracy); chunk latency ${transcriptLatencyMs === null ? "pending" : `${transcriptLatencyMs} ms`}. Review uncertain wording.` : "Browser speech recognition may use a browser-managed service."}</p></div>
         <div className="hairline" />
         <div className="box-heading"><span>ILLUSTRATIVE TEXT TOKENS</span><span className="demo-tag">NOT ISL TRANSLATION</span></div>
@@ -626,7 +648,7 @@ function App() {
       <div className="disclosure"><span className="info-symbol">i</span><p>Camera frames stay in this browser session. Hand landmark tracking loads its model and runtime from public CDNs. No classifier or validated sign dataset is included, so predictions and automatic speech are disabled.</p></div>
       <div className="avatar-stage sign-camera-stage"><video ref={signVideo} muted playsInline aria-label="Local hand camera preview"/><canvas ref={signCanvas} aria-hidden="true"/><p className="avatar-caption" role="status">{signStatus}</p></div>
       <div className="session-tools"><button className={`primary-button ${signCapture ? "recording" : ""}`} onClick={() => signCapture ? stopSignCapture() : void startSignCapture()} aria-pressed={signCapture}>{signCapture ? <MicOff size={15}/> : <Mic size={15}/>} {signCapture ? "Stop camera" : "Start camera preview"}</button><button className="secondary-button" onClick={() => { setSignText(""); setSignStatus(signCapture ? "Tracking hands locally Â· no sign classifier loaded" : "Camera is off"); }}>Clear text</button></div>
-      <div className="landmark-capture"><label>Signer pseudonym<input value={signerPseudonym} onChange={(event) => setSignerPseudonym(event.target.value)} autoComplete="off" /></label><label>ISL region or variant<input value={signRegion} onChange={(event) => setSignRegion(event.target.value)} /></label><label><input type="checkbox" checked={landmarkConsent} onChange={(event) => setLandmarkConsent(event.target.checked)} /> I have informed consent to collect this sign sample for research.</label><p>With camera running, enter a label below and collect a short sequence. Only normalized hand landmarks are held in memory; frames are not saved or uploaded.</p><div className="session-tools"><button className="secondary-button" disabled={!landmarkConsent || !signCapture || !signText.trim() || !signerPseudonym.trim()} aria-pressed={recordLandmarks} onClick={() => { const next = !recordLandmarks; recordLandmarksRef.current = next; setRecordLandmarks(next); if (next) { landmarkSamplesRef.current = []; setLandmarkSampleCount(0); lastLandmarkSampleAt.current = 0; } }}>{recordLandmarks ? "Stop sample capture" : "Record labeled landmarks"}</button><span role="status">{landmarkSampleCount} frames</span><button className="secondary-button" disabled={recordLandmarks || !landmarkSampleCount} onClick={() => { const payload = { schema: "aster-landmark-sequence-v1", label: signText.trim(), signer_id: signerPseudonym.trim(), region: signRegion.trim(), consent_confirmed: landmarkConsent, frames: landmarkSamplesRef.current }; const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: "application/json" })); const link = document.createElement("a"); link.href = url; link.download = `isl-landmarks-${Date.now()}.json`; link.click(); URL.revokeObjectURL(url); }}>Export sample JSON</button></div></div>
+      <div className="landmark-capture"><label>Signer pseudonym<input value={signerPseudonym} onChange={(event) => setSignerPseudonym(event.target.value)} autoComplete="off" /></label><label>ISL region or variant<input value={signRegion} onChange={(event) => setSignRegion(event.target.value)} /></label><label><input type="checkbox" checked={landmarkConsent} onChange={(event) => { const allowed = event.target.checked; setLandmarkConsent(allowed); if (!allowed) { clearLandmarkSamples(); notify("Consent was withdrawn; unsaved landmark samples were cleared."); } }} /> I have informed consent to collect this sign sample for research.</label><p>With camera running, enter a label below and collect a short sequence. Only normalized hand landmarks are held in memory; frames are not saved or uploaded.</p><div className="session-tools"><button className="secondary-button" disabled={!landmarkConsent || !signCapture || !signText.trim() || !signerPseudonym.trim()} aria-pressed={recordLandmarks} onClick={() => { const next = !recordLandmarks; recordLandmarksRef.current = next; setRecordLandmarks(next); if (next) { landmarkSamplesRef.current = []; setLandmarkSampleCount(0); lastLandmarkSampleAt.current = 0; landmarkCaptureStartedAt.current = performance.now(); } }}>{recordLandmarks ? "Stop sample capture" : "Record labeled landmarks"}</button><span role="status">{landmarkSampleCount} / {MAX_LANDMARK_FRAMES} frames</span><button className="secondary-button" disabled={recordLandmarks || !landmarkSampleCount} onClick={clearLandmarkSamples}>Clear sample</button><button className="secondary-button" disabled={!landmarkConsent || recordLandmarks || !landmarkSampleCount} onClick={() => { const payload = { schema: "aster-landmark-sequence-v1", label: signText.trim(), signer_id: signerPseudonym.trim(), region: signRegion.trim(), consent_confirmed: landmarkConsent, frames: landmarkSamplesRef.current }; const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: "application/json" })); const link = document.createElement("a"); link.href = url; link.download = `isl-landmarks-${Date.now()}.json`; link.click(); URL.revokeObjectURL(url); }}>Export sample JSON</button></div></div>
       <label htmlFor="sign-output">Editable recognized text (manual entry only)</label><textarea id="sign-output" className="dictation-area" value={signText} onChange={(event) => setSignText(event.target.value)} placeholder="Until reviewed ISL training data and an evaluated classifier are available, type the message here." />
       <div className="dictation-actions"><span className="status-line"><i/>{signCapture ? "Landmarks drawn locally" : "Camera stopped"}</span><button className="secondary-button" disabled={!signText.trim()} onClick={() => { const utterance = new SpeechSynthesisUtterance(signText); window.speechSynthesis.speak(utterance); }}>Speak typed text</button></div>
       <p className="fine-print">For virtual microphone routing, install and select a virtual audio cable as the meeting microphone. This browser preview does not inject audio into Meet, Zoom, or Teams.</p>
