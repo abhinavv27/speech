@@ -5,7 +5,7 @@ import type { DemoPhrase } from "./content/isl/types";
 const AvatarScene = lazy(() => import("./components/AvatarScene"));
 const DostModel = lazy(() => import("./components/DostModel"));
 import {
-  Accessibility, AudioLines, BookOpen, Camera, ChevronDown, CircleHelp,
+  Accessibility, ArrowUp, AudioLines, BookOpen, Camera, ChevronDown, CircleHelp,
   FileText, Home, Languages, Library, Mic, MicOff, MoreHorizontal, Pause,
   Play, RotateCcw, Send, Settings2, Sparkles, Volume2, VolumeX,
 } from "lucide-react";
@@ -32,6 +32,14 @@ type AudioDevice = { id: string; name: string; is_default: boolean };
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type DocumentBlock = { type: "heading" | "paragraph" | "list_item" | "notice"; text: string; location?: string };
 type AvatarPreviewState = "idle" | "listening" | "processing" | "namaste" | "thank-you";
+const overviewSections = [
+  { id: "ways-to-connect", label: "Ways to connect" },
+  { id: "dost-companion", label: "Dost" },
+  { id: "live-communication", label: "Communication" },
+  { id: "signing-avatar", label: "Signing avatar" },
+  { id: "desktop-companion", label: "Desktop" },
+  { id: "accessibility-commitment", label: "Our approach" },
+];
 const avatarStates: { id: AvatarPreviewState; label: string; description: string }[] = [
   { id: "idle", label: "Idle", description: "Resting, ready to communicate" },
   { id: "listening", label: "Listening", description: "Paying attention to your signs" },
@@ -65,6 +73,9 @@ function matchPhrase(text: string) {
 
 function App() {
   const [page, setPage] = useState<Page>("overview");
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [activeOverviewSection, setActiveOverviewSection] = useState(overviewSections[0].id);
   const [highContrast, setHighContrast] = useState(() => localStorage.getItem("aster-high-contrast") === "true");
   const [largeText, setLargeText] = useState(() => localStorage.getItem("aster-large-text") === "true");
   const [language, setLanguage] = useState("en-IN");
@@ -127,6 +138,39 @@ function App() {
   const landmarkSamplesRef = useRef<Array<{ timeMs: number; hands: number[][][] }>>([]);
   const lastLandmarkSampleAt = useRef(0);
   const activeCaptureRef = useRef<"browser" | "dictation" | "system" | null>(null);
+
+  useEffect(() => {
+    let frame = 0;
+    const updateScrollState = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const root = document.documentElement;
+        const maxScroll = root.scrollHeight - window.innerHeight;
+        setScrollProgress(maxScroll > 0 ? window.scrollY / maxScroll : 0);
+        setShowScrollTop(window.scrollY > 420);
+        if (page === "overview") {
+          const current = [...overviewSections].reverse().find(({ id }) => {
+            const section = document.getElementById(id);
+            return section && section.getBoundingClientRect().top <= 250;
+          });
+          if (current) setActiveOverviewSection(current.id);
+        }
+      });
+    };
+    updateScrollState();
+    window.addEventListener("scroll", updateScrollState, { passive: true });
+    window.addEventListener("resize", updateScrollState);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", updateScrollState);
+      window.removeEventListener("resize", updateScrollState);
+    };
+  }, [page]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+    setActiveOverviewSection(overviewSections[0].id);
+  }, [page]);
 
   const notify = (message: string) => {
     setToast(message);
@@ -653,13 +697,13 @@ function App() {
         </div>
       </section>
 
-      <section className="landing-dost"><div className="dost-mark"><Sparkles size={25}/></div><div><span className="landing-kicker">A FRIENDLY PLACE TO START</span><h2>Meet Dost, your learning companion.</h2><p>Ask a question, request a simpler explanation, or explore a topic in Teacher or Friend mode.</p></div><button className="primary-button" onClick={() => setPage("dost")}>Start a conversation <span>?</span></button></section>
+      <section className="landing-dost" id="dost-companion"><div className="dost-mark"><Sparkles size={25}/></div><div><span className="landing-kicker">A FRIENDLY PLACE TO START</span><h2>Meet Dost, your learning companion.</h2><p>Ask a question, request a simpler explanation, or explore a topic in Teacher or Friend mode.</p></div><button className="primary-button" onClick={() => setPage("dost")}>Start a conversation <span>?</span></button></section>
 
-      <section className="landing-bridge"><div className="bridge-demo"><div className="bridge-header"><span><i/>Message queue</span><small>Manual text preview</small></div><div className="bridge-body"><div className="bridge-camera"><Accessibility size={28}/><span>Camera preview</span></div><div className="bridge-messages"><p>Hello</p><p>Thank you</p><p>Please help</p><button className="primary-button" onClick={() => setPage("live-communication")}>Open message queue</button></div></div></div><div className="bridge-copy"><span className="landing-kicker">LIVE COMMUNICATION</span><h2>A message bridge you control.</h2><p>Queue text, review each message, and speak it through your device. Sign recognition and virtual meeting microphone routing are not connected yet.</p><button className="secondary-button" onClick={() => setPage("live-communication")}>Explore live communication ?</button></div></section>
-      <section className="landing-visual-row"><div className="landing-visual-copy"><span className="landing-kicker">SIGNING AVATAR</span><h2>Designed for a reviewed signing library.</h2><p>Preview the current neutral 3D figure and learn what needs to happen before real ISL clips are added.</p><button className="primary-button" onClick={() => setPage("avatar")}>View avatar preview ?</button></div><div className="avatar-teaser"><div className="teaser-orbit"/><Accessibility size={54}/><span>Neutral pose ? no sign clips yet</span></div></section>
-      <section className="landing-desktop"><div className="desktop-teaser"><div className="desktop-teaser-top"><i/><i/><i/><span>aster.local/workspace</span></div><div><Accessibility size={28}/><strong>Desktop companion</strong><small>Planned Windows overlay</small></div></div><div><span className="landing-kicker">DESKTOP COMPANION</span><h2>Bring the workspace closer.</h2><p>A desktop overlay is part of the roadmap. The current web app does not install an always-on-top window or system-wide shortcut.</p><button className="secondary-button" onClick={() => setPage("desktop")}>View desktop status ?</button></div></section>
+      <section className="landing-bridge" id="live-communication"><div className="bridge-demo"><div className="bridge-header"><span><i/>Message queue</span><small>Manual text preview</small></div><div className="bridge-body"><div className="bridge-camera"><Accessibility size={28}/><span>Camera preview</span></div><div className="bridge-messages"><p>Hello</p><p>Thank you</p><p>Please help</p><button className="primary-button" onClick={() => setPage("live-communication")}>Open message queue</button></div></div></div><div className="bridge-copy"><span className="landing-kicker">LIVE COMMUNICATION</span><h2>A message bridge you control.</h2><p>Queue text, review each message, and speak it through your device. Sign recognition and virtual meeting microphone routing are not connected yet.</p><button className="secondary-button" onClick={() => setPage("live-communication")}>Explore live communication ?</button></div></section>
+      <section className="landing-visual-row" id="signing-avatar"><div className="landing-visual-copy"><span className="landing-kicker">SIGNING AVATAR</span><h2>Designed for a reviewed signing library.</h2><p>Preview the current neutral 3D figure and learn what needs to happen before real ISL clips are added.</p><button className="primary-button" onClick={() => setPage("avatar")}>View avatar preview ?</button></div><div className="avatar-teaser"><div className="teaser-orbit"/><Accessibility size={54}/><span>Neutral pose ? no sign clips yet</span></div></section>
+      <section className="landing-desktop" id="desktop-companion"><div className="desktop-teaser"><div className="desktop-teaser-top"><i/><i/><i/><span>aster.local/workspace</span></div><div><Accessibility size={28}/><strong>Desktop companion</strong><small>Planned Windows overlay</small></div></div><div><span className="landing-kicker">DESKTOP COMPANION</span><h2>Bring the workspace closer.</h2><p>A desktop overlay is part of the roadmap. The current web app does not install an always-on-top window or system-wide shortcut.</p><button className="secondary-button" onClick={() => setPage("desktop")}>View desktop status ?</button></div></section>
 
-      <section className="landing-trust"><div><span className="landing-kicker">BUILT WITH CARE</span><h2>Access starts with honesty.</h2><p>Sign languages are full languages. Aster?s camera currently tracks hand landmarks but does not translate ISL. Real signing clips and recognition need consented data and review by Deaf ISL signers.</p></div><div className="trust-stats"><div><strong>Local</strong><span>System speech processing</span></div><div><strong>Reviewed</strong><span>Sign content gate</span></div><div><strong>Flexible</strong><span>Reading and voice tools</span></div></div></section>
+      <section className="landing-trust" id="accessibility-commitment"><div><span className="landing-kicker">BUILT WITH CARE</span><h2>Access starts with honesty.</h2><p>Sign languages are full languages. Aster?s camera currently tracks hand landmarks but does not translate ISL. Real signing clips and recognition need consented data and review by Deaf ISL signers.</p></div><div className="trust-stats"><div><strong>Local</strong><span>System speech processing</span></div><div><strong>Reviewed</strong><span>Sign content gate</span></div><div><strong>Flexible</strong><span>Reading and voice tools</span></div></div></section>
       <footer className="landing-footer"><span>ASTER <i>?</i> LEARN. GROW. BELONG.</span><span>Designed for more accessible conversations.</span></footer>
     </div>
   );
@@ -679,6 +723,7 @@ function App() {
         <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{title}</strong></div><div className="topbar-end"><span className="privacy-indicator"><i/>Private session</span><button className={`voice-nav-button ${voiceNavigation ? "active" : ""}`} onClick={startVoiceNavigation} aria-pressed={voiceNavigation}><Mic size={14}/>{voiceNavigation ? "Listening…" : "Voice nav"}</button><button className="icon-button settings-shortcut" onClick={() => setPage("accessibility-settings")} aria-label="Accessibility settings"><Settings2 size={16}/></button><button className="help-button" onClick={() => notify("Aster is an early prototype. Share feedback from the repository.")} aria-label="Help"><CircleHelp size={17}/></button></div></header>
         <div className="page-content">
           <section className="welcome-row"><div><p className="eyebrow">ACCESSIBLE COMMUNICATION</p><h1>{page === "overview" ? "Learn. Grow. Belong." : title}<span>.</span></h1><p>{page === "interpreter" ? "Make spoken conversations easier to follow." : page === "overview" ? "A little more access in every conversation." : page === "dost" ? "Learning support that meets you where you are." : page === "library" ? "Your learning materials, in a format that works for you." : page === "sign-to-speech" ? "Local hand tracking and editable text." : page === "avatar" ? "Explore the character states and preview controls." : "A quiet space to capture your thoughts."}</p></div><div className="welcome-action"><span className="privacy-indicator"><i/>On-device session</span><button className="quiet-button" onClick={() => notify("How Aster works: choose a workspace, then follow its prompts.")}>How it works <span>â†—</span></button></div></section>
+          {page === "overview" && <nav className="overview-section-nav" aria-label="On this page"><span className="overview-nav-label">JUMP TO</span><div>{overviewSections.map(({ id, label }) => <a key={id} href={`#${id}`} aria-current={activeOverviewSection === id ? "location" : undefined}>{label}</a>)}</div><span className="overview-nav-progress" aria-hidden="true">{String(overviewSections.findIndex(({ id }) => id === activeOverviewSection) + 1).padStart(2, "0")} <i>/</i> {String(overviewSections.length).padStart(2, "0")}</span></nav>}
           {page === "interpreter" && renderInterpreter()}
           {page === "dost" && renderDost()}
           {page === "live-communication" && renderLiveCommunication()}
@@ -692,6 +737,8 @@ function App() {
           <footer className="page-footer"><span>ASTER <i>Â·</i> EARLY ACCESS</span><span>Built for more accessible conversations.</span></footer>
         </div>
       </main>
+      <div className="scroll-progress" role="progressbar" aria-label="Page scroll progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(scrollProgress * 100)}><span style={{ transform: `scaleX(${scrollProgress})` }}/></div>
+      {showScrollTop && <button className="scroll-to-top" onClick={() => window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" })} aria-label="Back to top" title="Back to top"><ArrowUp size={17}/></button>}
       <button className="floating-dost" onClick={() => setPage("dost")} aria-label="Open Dost learning companion"><Sparkles size={21}/><span>Dost</span></button>
       <div className={`toast ${toast ? "visible" : ""}`} role="status" aria-live="polite">{toast}</div>
     </div>
