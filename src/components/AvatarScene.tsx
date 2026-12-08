@@ -7,11 +7,11 @@ import type { SignClip } from "../content/isl/types";
 function AvatarModel() {
   const breathing = useRef<Group>(null);
   useFrame(({ clock }) => {
-    if (breathing.current) breathing.current.position.y = Math.sin(clock.elapsedTime * 1.2) * 0.018;
+    if (breathing.current) breathing.current.position.y = 0.1 + Math.sin(clock.elapsedTime * 1.2) * 0.012;
   });
 
   return (
-    <group ref={breathing} position={[0, -0.45, 0]}>
+    <group ref={breathing} position={[0, 0.1, 0]} scale={0.72}>
       <mesh position={[0, -0.48, 0]} castShadow>
         <capsuleGeometry args={[0.54, 1.12, 8, 20]} />
         <meshStandardMaterial color="#34634d" roughness={0.78} />
@@ -28,13 +28,41 @@ function AvatarModel() {
         <sphereGeometry args={[0.49, 32, 24]} />
         <meshStandardMaterial color="#2b4437" roughness={0.9} />
       </mesh>
-      <mesh position={[0, 0.65, 0.48]}>
-        <sphereGeometry args={[0.035, 12, 12]} />
-        <meshStandardMaterial color="#344138" />
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh position={[side * 0.16, 1.12, 0.432]} scale={[0.061, 0.071, 0.028]}>
+            <sphereGeometry args={[1, 20, 16]} />
+            <meshStandardMaterial color="#fffaf3" roughness={0.5} />
+          </mesh>
+          <mesh position={[side * 0.16, 1.12, 0.457]} scale={[0.027, 0.037, 0.018]}>
+            <sphereGeometry args={[1, 16, 12]} />
+            <meshStandardMaterial color="#263a30" roughness={0.45} />
+          </mesh>
+          <mesh position={[side * 0.169, 1.132, 0.473]} scale={[0.009, 0.011, 0.006]}>
+            <sphereGeometry args={[1, 12, 10]} />
+            <meshBasicMaterial color="#ffffff" />
+          </mesh>
+          <mesh position={[side * 0.16, 1.235, 0.411]} rotation={[0, 0, side * -0.12]}>
+            <capsuleGeometry args={[0.018, 0.075, 4, 8]} />
+            <meshStandardMaterial color="#684b3e" roughness={0.8} />
+          </mesh>
+          <mesh position={[side * 0.475, 1.02, 0.005]} scale={[0.105, 0.14, 0.075]}>
+            <sphereGeometry args={[1, 16, 12]} />
+            <meshStandardMaterial color="#c9886d" roughness={0.82} />
+          </mesh>
+          <mesh position={[side * 0.485, 1.02, 0.066]} scale={[0.043, 0.075, 0.018]}>
+            <sphereGeometry args={[1, 12, 10]} />
+            <meshStandardMaterial color="#b97861" roughness={0.85} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0.99, 0.464]} scale={[0.047, 0.071, 0.05]}>
+        <sphereGeometry args={[1, 16, 12]} />
+        <meshStandardMaterial color="#c9886d" roughness={0.8} />
       </mesh>
-      <mesh position={[0, 0.56, 0.49]}>
-        <torusGeometry args={[0.075, 0.008, 8, 20, Math.PI]} />
-        <meshStandardMaterial color="#854f42" />
+      <mesh position={[0, 0.77, 0.444]} rotation={[0, 0, Math.PI]}>
+        <torusGeometry args={[0.075, 0.009, 8, 24, Math.PI]} />
+        <meshStandardMaterial color="#965e4d" roughness={0.7} />
       </mesh>
       <Arm side="left" />
       <Arm side="right" />
